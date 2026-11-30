@@ -1,3 +1,4 @@
+import { CalendarDays, CalendarCheck, Clock3, Globe2 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppointmentError,
@@ -13,6 +14,7 @@ import {
   buttonClass,
   inputClass,
   SlotPicker,
+  slotLabel,
 } from "./BookingUI";
 
 export default function PublicAppointmentPage({
@@ -110,142 +112,185 @@ export default function PublicAppointmentPage({
     new URLSearchParams(window.location.search).get("embed") || ""
   );
   return (
-    <main
-      className={`${
-        embedded ? "p-3" : "mx-auto max-w-3xl p-6"
-      } min-h-screen bg-white text-gray-900`}
-    >
-      {error && (
-        <p role="alert" className="my-3 rounded-lg bg-red-50 p-3 text-red-800">
-          {error}
-        </p>
-      )}
-      {!widget && !error && <p role="status">Loading appointment widget…</p>}
+    <main className={`ap-public ${embedded ? "ap-embedded" : ""}`}>
+      {!widget &&
+        (error ? (
+          <p role="alert" className="ap-alert">
+            {error}
+          </p>
+        ) : (
+          <p role="status">Loading appointment widget…</p>
+        ))}
       {widget && (
-        <>
-          <h1
-            className="mb-2 text-3xl font-bold"
-            style={{ color: widget.accent_color }}
-          >
-            {widget.name}
-          </h1>
-          <p>{widget.description}</p>
-          <p className="mb-5 text-sm">Schedule timezone: {widget.timezone}</p>
-          {booking ? (
-            <>
-              <BookingSummary booking={booking} />
-              <button
-                className={`${buttonClass} my-4`}
-                onClick={() => {
-                  setBooking(null);
-                  setSlot(null);
-                  setDetails({
-                    customer_name: "",
-                    customer_email: "",
-                    customer_phone: "",
-                    notes: "",
-                  });
-                }}
-              >
-                Book another appointment
-              </button>
-            </>
-          ) : (
-            <>
-              <label>
-                Service
-                <select
-                  className={`${inputClass} mb-4`}
-                  value={service}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setService(e.target.value);
+        <div className="ap-booking-frame">
+          <aside className="ap-booking-info">
+            <span
+              className="ap-brand-mark"
+              style={{
+                backgroundColor: /^#[0-9a-f]{3,8}$/i.test(
+                  widget.accent_color || ""
+                )
+                  ? widget.accent_color
+                  : undefined,
+              }}
+            >
+              <CalendarDays size={23} />
+            </span>
+            <h1>{widget.name}</h1>
+            {widget.description && <p>{widget.description}</p>}
+            <ul className="ap-booking-meta">
+              <li>
+                <Globe2 size={17} /> <span>Schedule timezone · {widget.timezone}</span>
+              </li>
+              {(widget.services || [])
+                .filter((item: RecordData) => item.id === service)
+                .map((item: RecordData) => (
+                  <li key={item.id}>
+                    <Clock3 size={17} />{" "}
+                    <span>
+                      {item.duration_minutes} min · {item.name}
+                    </span>
+                  </li>
+                ))}
+              {slot && (
+                <li>
+                  <CalendarCheck size={17} />{" "}
+                  <span>{slotLabel(slot.starts_at, zone)}</span>
+                </li>
+              )}
+            </ul>
+          </aside>
+          <div className="ap-booking-main">
+            {error && (
+              <p role="alert" className="ap-alert">
+                {error}
+              </p>
+            )}
+            {booking ? (
+              <>
+                <BookingSummary booking={booking} />
+                <button
+                  className={`${buttonClass} my-4`}
+                  onClick={() => {
+                    setBooking(null);
                     setSlot(null);
+                    setDetails({
+                      customer_name: "",
+                      customer_email: "",
+                      customer_phone: "",
+                      notes: "",
+                    });
                   }}
                 >
-                  {widget.services?.map((item: RecordData) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} — {item.duration_minutes} minutes
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {service && (
-                <SlotPicker
-                  load={load}
-                  value={slot}
-                  onSelect={setSlot}
-                  zone={zone}
-                  onZone={setZone}
-                  version={version}
-                />
-              )}
-              <form onSubmit={submit} className="mt-5 space-y-3">
-                <fieldset disabled={busy} className="space-y-3">
-                  {(
-                    [
-                      "customer_name",
-                      "customer_email",
-                      "customer_phone",
-                      "notes",
-                    ] as const
-                  ).map((key) => (
-                    <label className="block" key={key}>
-                      {
-                        {
-                          customer_name: "Name",
-                          customer_email: "Email",
-                          customer_phone: "Phone (optional)",
-                          notes: "Notes (optional)",
-                        }[key]
-                      }
-                      <input
-                        className={inputClass}
-                        type={
-                          key === "customer_email"
-                            ? "email"
-                            : key === "customer_phone"
-                            ? "tel"
-                            : "text"
-                        }
-                        required={
-                          key === "customer_name" || key === "customer_email"
-                        }
-                        value={details[key]}
-                        onChange={(e) =>
-                          setDetails((current) => ({
-                            ...current,
-                            [key]: e.target.value,
-                          }))
-                        }
-                        aria-invalid={Boolean(fields[key])}
-                      />
-                      {fields[key] && (
-                        <span role="alert" className="text-red-700">
-                          {String(fields[key])}
-                        </span>
-                      )}
-                    </label>
-                  ))}
-                  <button
-                    className={buttonClass}
-                    disabled={!slot || !service || busy}
+                  Book another appointment
+                </button>
+              </>
+            ) : (
+              <>
+                {!service && (
+                  <p className="ap-alert" role="status">
+                    No services are currently available.
+                  </p>
+                )}
+                <label className="ap-service-picker">
+                  <span>Service</span>
+                  <select
+                    className={inputClass}
+                    value={service}
+                    disabled={busy || !service}
+                    onChange={(e) => {
+                      setService(e.target.value);
+                      setSlot(null);
+                    }}
                   >
-                    {busy ? "Confirming…" : "Book appointment"}
-                  </button>
-                </fieldset>
-              </form>
-            </>
-          )}
-          <details className="mt-6 text-sm">
-            <summary>Booking help</summary>
-            <p>
-              If you receive the same confirmation twice with the same booking
-              reference, it’s one appointment. Use your booking link to check
-              the current details.
-            </p>
-          </details>
-        </>
+                    {widget.services?.map((item: RecordData) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} — {item.duration_minutes} minutes
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {service && (
+                  <SlotPicker
+                    load={load}
+                    value={slot}
+                    onSelect={setSlot}
+                    zone={zone}
+                    onZone={(value) => {
+                      setSlot(null);
+                      setZone(value);
+                    }}
+                    version={version}
+                  />
+                )}
+                <form onSubmit={submit} className="ap-contact">
+                  <h2>Your details</h2>
+                  <fieldset disabled={busy} className="ap-contact-fields">
+                    {(
+                      [
+                        "customer_name",
+                        "customer_email",
+                        "customer_phone",
+                        "notes",
+                      ] as const
+                    ).map((key) => (
+                      <label className="block" key={key}>
+                        {
+                          {
+                            customer_name: "Name",
+                            customer_email: "Email",
+                            customer_phone: "Phone (optional)",
+                            notes: "Notes (optional)",
+                          }[key]
+                        }
+                        <input
+                          className={inputClass}
+                          type={
+                            key === "customer_email"
+                              ? "email"
+                              : key === "customer_phone"
+                              ? "tel"
+                              : "text"
+                          }
+                          required={
+                            key === "customer_name" || key === "customer_email"
+                          }
+                          value={details[key]}
+                          onChange={(e) =>
+                            setDetails((current) => ({
+                              ...current,
+                              [key]: e.target.value,
+                            }))
+                          }
+                          aria-invalid={Boolean(fields[key])}
+                        />
+                        {fields[key] && (
+                          <span role="alert" className="text-red-700">
+                            {String(fields[key])}
+                          </span>
+                        )}
+                      </label>
+                    ))}
+                    <button
+                      className={`${buttonClass} ap-submit`}
+                      disabled={!slot || !service || busy}
+                    >
+                      {busy ? "Confirming…" : "Book appointment"}
+                    </button>
+                  </fieldset>
+                </form>
+              </>
+            )}
+            <details className="ap-booking-help">
+              <summary>Booking help</summary>
+              <p>
+                If you receive the same confirmation twice with the same booking
+                reference, it’s one appointment. Use your booking link to check
+                the current details.
+              </p>
+            </details>
+          </div>
+        </div>
       )}
     </main>
   );

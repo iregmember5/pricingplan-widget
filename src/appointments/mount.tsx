@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import PublicAppointmentPage from "./PublicAppointmentPage";
 import CustomerManagementPage from "./CustomerManagementPage";
 import "../index.css";
+import "./appointment.css";
 
 export function mountAppointment(
   widgetId: string,
