@@ -1,0 +1,253 @@
+.appointment-widget {
+  --ap-ink: #211d36;
+  --ap-muted: #625d74;
+  --ap-bg: #f5f2fa;
+  --ap-border: #ddd6e8;
+  --ap-accent: #563bd0;
+  --ap-accent-hover: #4630b3;
+  --ap-accent-soft: #efeafd;
+  color: var(--ap-ink);
+}
+.appointment-widget .ap-public {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: clamp(14px, 4vw, 52px);
+  background: var(--ap-bg);
+  font: 15px/1.55 system-ui, sans-serif;
+}
+.appointment-widget .ap-embedded {
+  min-height: 0;
+  padding: clamp(10px, 2vw, 22px);
+}
+.appointment-widget .ap-booking-frame {
+  max-width: 1020px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(225px, 0.85fr) minmax(0, 2fr);
+  overflow: hidden;
+  border: 1px solid var(--ap-border);
+  border-radius: 23px;
+  background: #fff;
+  box-shadow: 0 16px 44px #39295511;
+}
+.appointment-widget .ap-booking-info {
+  padding: clamp(20px, 3.4vw, 40px);
+  background: #282045;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.appointment-widget .ap-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #ffffff70;
+  border-radius: 12px;
+  background: #563bd0;
+  color: #fff;
+}
+.appointment-widget .ap-brand-mark svg {
+  filter: drop-shadow(0 1px 2px #000a);
+}
+.appointment-widget .ap-booking-info h1,
+.appointment-widget .ap-manage-title {
+  margin: 14px 0 10px;
+  font-size: clamp(25px, 3.8vw, 36px);
+  line-height: 1.14;
+  letter-spacing: -0.04em;
+  font-weight: 730;
+}
+.appointment-widget .ap-booking-info p {
+  color: #e1d8f2;
+}
+.appointment-widget .ap-booking-meta {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 18px 0 0;
+  margin: 22px 0 0;
+  border-top: 1px solid #ffffff35;
+  color: #ede6fc;
+  font-size: 13px;
+}
+.appointment-widget .ap-booking-meta li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.appointment-widget .ap-booking-meta svg {
+  flex: none;
+  margin-top: 2px;
+}
+.appointment-widget .ap-booking-main {
+  min-width: 0;
+  padding: clamp(18px, 3.5vw, 40px);
+}
+.appointment-widget .ap-public h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.appointment-widget .ap-public label {
+  display: block;
+  min-width: 0;
+  color: var(--ap-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.appointment-widget .ap-public :is(input, select) {
+  display: block;
+  min-height: 42px;
+  margin-top: 4px;
+  border: 1px solid var(--ap-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--ap-ink);
+}
+.appointment-widget .ap-public :is(button, input, select, a):focus-visible {
+  outline: 2px solid var(--ap-accent);
+  outline-offset: 2px;
+}
+.appointment-widget .ap-public button {
+  border-radius: 8px;
+}
+.appointment-widget .ap-public button.bg-cyan-700 {
+  background: var(--ap-accent);
+}
+.appointment-widget .ap-public button.bg-cyan-700:hover:not(:disabled) {
+  background: var(--ap-accent-hover);
+}
+.appointment-widget .ap-public button:disabled {
+  cursor: not-allowed;
+}
+.appointment-widget .ap-public a {
+  color: var(--ap-accent);
+}
+.appointment-widget .ap-service-picker {
+  margin-bottom: 24px;
+}
+.appointment-widget .ap-availability-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.appointment-widget .ap-week-nav {
+  display: flex;
+  gap: 6px;
+}
+.appointment-widget .ap-week-nav button {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--ap-border);
+}
+.appointment-widget .ap-week-nav button:hover:enabled {
+  background: var(--ap-accent-soft);
+}
+.appointment-widget .ap-week-nav button:disabled {
+  opacity: 0.4;
+}
+.appointment-widget .ap-slot-group {
+  background: #f9f7fc;
+  border: 1px solid var(--ap-border);
+  border-radius: 12px;
+  padding: 10px 12px 4px;
+}
+.appointment-widget .ap-slot-group h3 {
+  font-size: 14px;
+  font-weight: 700;
+}
+.appointment-widget .ap-time-slot {
+  border: 1px solid #afa0e4;
+  color: var(--ap-accent);
+  background: white;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.appointment-widget .ap-time-slot:hover:enabled {
+  background: var(--ap-accent-soft);
+}
+.appointment-widget .ap-time-slot[aria-pressed="true"] {
+  background: var(--ap-accent);
+  color: #fff;
+}
+.appointment-widget .ap-time-slot[aria-pressed="true"]:hover {
+  background: var(--ap-accent-hover);
+}
+.appointment-widget .ap-time-slot:disabled {
+  color: var(--ap-muted);
+  border-color: var(--ap-border);
+  background: #eeebf2;
+}
+.appointment-widget .ap-contact {
+  margin-top: 24px;
+  padding-top: 19px;
+  border-top: 1px solid var(--ap-border);
+}
+.appointment-widget .ap-contact-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.appointment-widget .ap-submit {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 42px;
+  margin-top: 2px;
+}
+.appointment-widget .ap-booking-help {
+  margin-top: 23px;
+  font-size: 13px;
+  color: var(--ap-muted);
+}
+.appointment-widget .ap-booking-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.appointment-widget .ap-booking-summary {
+  border: 1px solid var(--ap-border);
+  border-radius: 15px;
+  padding: 17px;
+  background: #fbf9fe;
+}
+.appointment-widget .ap-booking-summary > svg {
+  color: var(--ap-accent);
+}
+.appointment-widget .ap-alert {
+  border: 1px solid #f1c8d1;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #fff2f4;
+  color: #8b2040;
+}
+.appointment-widget .ap-management-frame {
+  max-width: 740px;
+  margin: auto;
+  background: #fff;
+  border: 1px solid var(--ap-border);
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 38px);
+}
+@media (max-width: 630px) {
+  .appointment-widget .ap-booking-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .appointment-widget .ap-booking-meta {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .appointment-widget .ap-contact-fields {
+    grid-template-columns: 1fr;
+  }
+  .appointment-widget .ap-submit {
+    width: 100%;
+  }
+}

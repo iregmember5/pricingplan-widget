@@ -1,5 +1,12 @@
+import { CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { Availability, errorText, RecordData, Slot } from "./api";
+
+const addDays = (value: string, days: number) => {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return localDate(date);
+};
 
 export const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white p-2 text-gray-900";
@@ -96,8 +103,38 @@ export function SlotPicker({
       });
     return () => controller.abort();
   }, [load, start, end, zone, version, retry]);
+  const moveWeek = (days: number) => {
+    const target = addDays(start, days);
+    const next = target < localDate() ? localDate() : target;
+    setStart(next);
+    setEnd(rangeEnd(next));
+  };
   return (
-    <section aria-label="Appointment availability" className="space-y-3">
+    <section
+      aria-label="Appointment availability"
+      className="ap-availability space-y-3"
+    >
+      <div className="ap-availability-head">
+        <h2>Choose a time</h2>
+        <div className="ap-week-nav" aria-label="Browse weeks">
+          <button
+            type="button"
+            aria-label="Previous week"
+            disabled={!start || start <= localDate()}
+            onClick={() => moveWeek(-7)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next week"
+            disabled={!start}
+            onClick={() => moveWeek(7)}
+          >
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <label>
           From
@@ -129,9 +166,7 @@ export function SlotPicker({
           />
         </label>
       </div>
-      <p className="text-sm text-gray-600">
-        Times shown in {zone}. Booked and unavailable times cannot be selected.
-      </p>
+      <p className="text-sm text-gray-600">Times shown in {zone}.</p>
       {loading && <Notice>Loading availability…</Notice>}
       {error && (
         <>
@@ -152,8 +187,15 @@ export function SlotPicker({
           <Notice>No available times in this range. Try other dates.</Notice>
         )}
       {result?.dates.map((day) => (
-        <div key={day.date}>
-          <h3 className="font-semibold">{day.date}</h3>
+        <div key={day.date} className="ap-slot-group">
+          <h3>
+            {new Date(`${day.date}T12:00:00Z`).toLocaleDateString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC",
+            })}
+          </h3>
           <div className="flex flex-wrap gap-2 py-2">
             {day.slots.map((slot) => (
               <button
@@ -161,11 +203,7 @@ export function SlotPicker({
                 key={slot.starts_at}
                 disabled={slot.status !== "available"}
                 aria-pressed={value?.starts_at === slot.starts_at}
-                className={`rounded-lg border p-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                  value?.starts_at === slot.starts_at
-                    ? "bg-cyan-700 text-white"
-                    : "bg-white"
-                }`}
+                className="ap-time-slot"
                 onClick={() => onSelect(slot)}
               >
                 {new Date(slot.starts_at).toLocaleTimeString(undefined, {
@@ -185,7 +223,8 @@ export function SlotPicker({
 }
 export function BookingSummary({ booking }: { booking: RecordData }) {
   return (
-    <section className="space-y-3 rounded-xl border p-4">
+    <section className="ap-booking-summary space-y-3">
+      <CalendarCheck size={24} aria-hidden="true" />
       <h2 className="text-xl font-bold">
         Appointment {booking.status || "confirmed"}
       </h2>

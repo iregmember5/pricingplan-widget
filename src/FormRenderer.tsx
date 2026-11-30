@@ -101,6 +101,7 @@ const FormRenderer: React.FC<{ config: any }> = ({ config }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState('');
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [removedGroups, setRemovedGroups] = useState<string[]>([]);
 
@@ -146,14 +147,26 @@ const FormRenderer: React.FC<{ config: any }> = ({ config }) => {
       return;
     }
     setIsSubmitting(true);
+    // A form opened from an email-sequence button carries ?seq=<token>. Passing it on
+    // lets the backend link this submission to that contact and sequence.
+    const seq = new URLSearchParams(window.location.search).get('seq');
+    // The token is opaque: forward it unchanged (URL-encoded), only capping its length.
+    const sequenceQuery = seq && seq.length <= 2048
+      ? `?seq=${encodeURIComponent(seq)}`
+      : '';
     let lastError: Error | null = null;
     for (const base of API_BASE_URLS) {
       try {
         const res = await fetch(
-          `${base}/widgets/form-widgets/${config.id}/submit/`,
+          `${base}/widgets/form-widgets/${config.id}/submit/${sequenceQuery}`,
           { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) }
         );
-        if (!res.ok) throw new Error('Submission failed');
+        // Older forms answer 200 and current forms 201; both are res.ok.
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body?.success === false) {
+          throw new Error(body?.message || 'Submission failed');
+        }
+        setSubmitMessage(body?.data?.message || body?.message || '');
         setIsSubmitted(true);
         setFormData({});
         setCurrentPageIndex(0);
@@ -411,7 +424,7 @@ const FormRenderer: React.FC<{ config: any }> = ({ config }) => {
     return (
       <div style={{ padding: '40px', textAlign: 'center', backgroundColor: '#f0fdf4', borderRadius: '12px', border: '2px solid #86efac' }}>
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>✅</div>
-        <h3 style={{ color: '#166534' }}>{config.success_message || 'Thank you for your submission!'}</h3>
+        <h3 style={{ color: '#166534' }}>{submitMessage || config.success_message || 'Thank you for your submission!'}</h3>
       </div>
     );
   }
