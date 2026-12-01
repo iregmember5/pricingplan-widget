@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Issue Reporting embed test</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f5f7fb; color: #19283d; font-family: system-ui, sans-serif; }
+      main { width: min(1100px, 100%); margin: 0 auto; padding: 32px 20px; }
+      h1 { margin: 0 0 12px; font-size: 28px; }
+      p { line-height: 1.65; }
+      .hint { padding: 16px 20px; border: 1px solid #d7e2ef; border-radius: 12px; background: #edf3ff; }
+      .embed { margin-top: 24px; padding: 24px; border: 1px solid #d7e2ef; border-radius: 16px; background: #fff; min-height: 180px; }
+      .links { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 22px 0; }
+      a { color: #2948cc; }
+      .button { display: inline-block; padding: 10px 16px; border: 1px solid #d7e2ef; border-radius: 9px; background: #fff; font-size: 14px; text-decoration: none; }
+      details { margin-top: 28px; font-size: 14px; }
+      summary { cursor: pointer; font-weight: 600; }
+      pre { margin-top: 14px; padding: 18px; border: 1px solid #d7e2ef; border-radius: 10px; background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; }
+      @media (max-width: 600px) { main { padding: 24px 14px; } .embed { padding: 14px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Issue Reporting embed test</h1>
+      <p>This page runs your published embed code for <strong>website-issue-report</strong>.</p>
+      <div class="hint">
+        <p>Add <strong>localhost</strong> to this widget’s allowed hostnames before testing at <code>http://localhost:5174</code>. The widget must be published.</p>
+        <p>The embed below uses the deployed code at <code>pricingwidget.mypowerly.com</code>. The local preview link uses the standalone app running on this computer.</p>
+      </div>
+      <div class="links">
+        <a class="button" href="/?slug=website-issue-report&amp;type=form" target="_blank" rel="noopener noreferrer">Open local widget preview</a>
+      </div>
+      <section class="embed" aria-label="Published Issue Reporting widget">
+        <div id='website-issue-report'></div><script>(function(){var script=document.createElement('script');script.src='https://pricingwidget.mypowerly.com/widget-loader.js?slug=website-issue-report';script.async=true;document.head.appendChild(script);})();</script>
+      </section>
+      <details>
+        <summary>View the embed code used on this page</summary>
+        <pre>&lt;div id='website-issue-report'&gt;&lt;/div&gt;&lt;script&gt;(function(){var script=document.createElement('script');script.src='https://pricingwidget.mypowerly.com/widget-loader.js?slug=website-issue-report';script.async=true;document.head.appendChild(script);})();&lt;/script&gt;</pre>
+      </details>
+    </main>
+  </body>
+</html>

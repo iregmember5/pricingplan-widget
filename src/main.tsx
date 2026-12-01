@@ -1,18 +1,38 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import Widget from './Widget';
 import FormWidget from './FormWidget';
-import { VaultPaymentReturn } from './VaultPaymentReturn';
 import './index.css';
+import IssueTracking from './IssueTracking';
+
+// Keep pricing/payment dependencies out of public issue tracking. In
+// particular, third-party payment scripts must not start before token capture.
+const Widget = React.lazy(() => import('./Widget'));
+const VaultPaymentReturn = React.lazy(() => import('./VaultPaymentReturn').then(module => ({ default: module.VaultPaymentReturn })));
+
+// Capture the capability before rendering. The fragment is never sent to the
+// hosting server, and is removed before application code can log it.
+const trackingFragment = window.location.hash.slice(1);
+const receivedTrackingToken = new URLSearchParams(trackingFragment).get('issue_tracking');
+let issueTrackingToken = receivedTrackingToken;
+try {
+  if (receivedTrackingToken) sessionStorage.setItem('mypowerly.issueTracking', receivedTrackingToken);
+  else if (trackingFragment === 'issue_tracking_view') issueTrackingToken = sessionStorage.getItem('mypowerly.issueTracking');
+} catch { /* The original link continues to work when storage is unavailable. */ }
+if (issueTrackingToken) {
+  window.history.replaceState(null, '', window.location.pathname + '#issue_tracking_view');
+  const trackingRoot = document.createElement('div');
+  document.body.replaceChildren(trackingRoot);
+  ReactDOM.createRoot(trackingRoot).render(<IssueTracking token={issueTrackingToken} />);
+}
 
 // Bank-return capabilities arrive in the fragment. Capture them and remove
 // the entire query/fragment synchronously before rendering or analytics.
 const paymentReturnToken = new URLSearchParams(window.location.hash.slice(1)).get('payment_return');
-if (paymentReturnToken) {
+if (paymentReturnToken && !issueTrackingToken) {
   window.history.replaceState(null, '', window.location.pathname);
   const returnRoot = document.createElement('div');
   document.body.replaceChildren(returnRoot);
-  ReactDOM.createRoot(returnRoot).render(<VaultPaymentReturn token={paymentReturnToken} />);
+  ReactDOM.createRoot(returnRoot).render(<React.Suspense fallback={<p>Loading…</p>}><VaultPaymentReturn token={paymentReturnToken} /></React.Suspense>);
 }
 
 // Check if we're in embed mode
@@ -73,7 +93,7 @@ if (embedMode) {
   // document.body.style.background = 'transparent';
 }
 
-if (!paymentReturnToken && (!slug || slug.trim() === '')) {
+if (!paymentReturnToken && !issueTrackingToken && (!slug || slug.trim() === '')) {
   // Check if there are any widget containers on the page
   const formContainers = document.querySelectorAll('[class*="cont-app-"]');
   const pricingContainers = document.querySelectorAll('[class*="widget-"], .pricing-widget');
@@ -91,7 +111,7 @@ if (!paymentReturnToken && (!slug || slug.trim() === '')) {
         if (widgetType === 'form') {
           root.render(<FormWidget widgetId={widgetId} />);
         } else {
-          root.render(<Widget widgetId={widgetId} />);
+          root.render(<React.Suspense fallback={<p>Loading widget…</p>}><Widget widgetId={widgetId} /></React.Suspense>);
         }
       }
     });
@@ -106,7 +126,7 @@ if (!paymentReturnToken && (!slug || slug.trim() === '')) {
       </div>
     `;
   }
-} else if (!paymentReturnToken) {
+} else if (!paymentReturnToken && !issueTrackingToken) {
   // Slug-based mode — check ?type=form to route to form widget
   const widgetTypeParam = new URLSearchParams(window.location.search).get('type');
 
@@ -145,7 +165,7 @@ if (!paymentReturnToken && (!slug || slug.trim() === '')) {
     }
 
     const root = ReactDOM.createRoot(container);
-    root.render(<Widget widgetId={slug} />);
+    root.render(<React.Suspense fallback={<p>Loading widget…</p>}><Widget widgetId={slug} /></React.Suspense>);
 
     // Send resize messages to parent window
     let lastHeight = 0;
