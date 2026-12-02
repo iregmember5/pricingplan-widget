@@ -33,5 +33,27 @@ if (window.location.pathname.replace(/\/$/, '') === '/payment-status') {
     document.body.textContent = 'This private appointment link could not be opened. Contact the business for help.';
   }
 } else {
-  void import('./main');
+  const fragment = window.location.hash.slice(1);
+  let issueTrackingToken = new URLSearchParams(fragment).get('issue_tracking');
+  if (!issueTrackingToken && fragment === 'issue_tracking_view') {
+    try { issueTrackingToken = sessionStorage.getItem('mypowerly.issueTracking'); }
+    catch { /* The original tracking link still works without browser storage. */ }
+  }
+  if (issueTrackingToken) {
+    let scrubbed = false;
+    try {
+      window.history.replaceState(null, '', window.location.pathname + '#issue_tracking_view');
+      scrubbed = true;
+    } catch { /* Do not load the view while the private token remains in the URL. */ }
+    if (scrubbed) {
+      try { sessionStorage.setItem('mypowerly.issueTracking', issueTrackingToken); }
+      catch { /* Refresh requires the original link when storage is unavailable. */ }
+      const token = issueTrackingToken;
+      void import('./IssueTracking').then(({ mountIssueTracking }) => mountIssueTracking(token));
+    } else {
+      document.body.textContent = 'This private report link could not be opened. Contact the website owner for help.';
+    }
+  } else {
+    void import('./main');
+  }
 }

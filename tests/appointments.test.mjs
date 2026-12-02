@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 async function load(path) {
   const result = await build({
-    entryPoints: [new URL(path, import.meta.url).pathname],
+    entryPoints: [fileURLToPath(new URL(path, import.meta.url))],
     bundle: true,
     write: false,
     platform: "node",
@@ -128,10 +129,11 @@ test("appointment routing does not intercept pricing, forms or payment status", 
   ])
     assert.equal(appointmentRoute(path, search), null);
 });
-function loaderResult({ type, query = "" } = {}) {
+async function loaderResult({ type, query = "" } = {}) {
   let iframe;
   const handlers = {};
   const container = {
+    className: "",
     style: {},
     getAttribute: (name) => (name === "data-type" ? type : null),
     appendChild: (node) => {
@@ -140,6 +142,7 @@ function loaderResult({ type, query = "" } = {}) {
   };
   const script = {
     src: `https://pricingwidget.example/widget-loader.js?slug=id${query}`,
+    getAttribute: () => null,
   };
   const document = {
     currentScript: script,
@@ -148,32 +151,34 @@ function loaderResult({ type, query = "" } = {}) {
     createElement: () => ({ style: {}, contentWindow: {} }),
   };
   const window = {
+    setTimeout, clearTimeout,
     location: { href: "https://host.example/", origin: "https://host.example" },
     addEventListener: (name, handler) => {
       handlers[name] = handler;
     },
   };
-  vm.runInNewContext(loader, { document, window, URL, console });
+  vm.runInNewContext(loader, { document, window, URL, console, AbortController, fetch: async () => ({ ok: false }) });
+  await new Promise(resolve => setImmediate(resolve));
   return { iframe, handlers };
 }
-test("loader preserves existing pricing and form iframe URLs exactly", () => {
+test("loader preserves existing pricing and form iframe URLs exactly", async () => {
   assert.equal(
-    loaderResult().iframe.src,
+    (await loaderResult()).iframe.src,
     "https://pricingwidget.example/?slug=id&embed=true"
   );
   assert.equal(
-    loaderResult({ type: "form" }).iframe.src,
+    (await loaderResult({ type: "form" })).iframe.src,
     "https://pricingwidget.example/?slug=id&embed=true&type=form"
   );
 });
-test("appointment loader accepts data-type or query type and checks resize sender", () => {
-  const result = loaderResult({ type: "appointment" });
+test("appointment loader accepts data-type or query type and checks resize sender", async () => {
+  const result = await loaderResult({ type: "appointment" });
   assert.equal(
     result.iframe.src,
     "https://pricingwidget.example/appointments/id/?embed=1"
   );
   assert.equal(
-    loaderResult({ query: "&type=appointment" }).iframe.src,
+    (await loaderResult({ query: "&type=appointment" })).iframe.src,
     result.iframe.src
   );
   result.handlers.message({
