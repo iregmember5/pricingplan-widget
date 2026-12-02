@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { API_BASE_URL } from './apiConfig';
 
 // ── Signature Pad ─────────────────────────────────────────────────────────────
-export const SignaturePad: React.FC<{ fieldId: string; value: string; onChange: (val: string) => void; error?: string }> = ({ fieldId, value, onChange, error }) => {
+const SignaturePad: React.FC<{ fieldId: string; value: string; onChange: (val: string) => void; error?: string }> = ({ fieldId, value, onChange, error }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
 

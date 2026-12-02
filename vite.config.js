@@ -22,20 +22,11 @@
 
 
 
-import { defineConfig, build as buildVite } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  plugins: [react(), {
-    name: 'standalone-form-embed',
-    apply: 'build',
-    async closeBundle() {
-      await buildVite({ configFile: false, plugins: [react()], define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: {
-        outDir: 'dist', emptyOutDir: false,
-        lib: { entry: 'src/form-embed.tsx', name: 'MyPowerlyForms', formats: ['iife'], fileName: () => 'form-widget.js' },
-      } });
-    },
-  }],
+  plugins: [react()],
   base: '/', // ← VERY IMPORTANT
   server: {
     port: 5174,
