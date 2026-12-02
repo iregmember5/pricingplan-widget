@@ -1,9 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 
 const bundle = await build({
-  entryPoints: [new URL('../src/moovNativeCheckout.ts', import.meta.url).pathname],
+  entryPoints: [fileURLToPath(new URL('../src/moovNativeCheckout.ts', import.meta.url))],
   bundle: true, write: false, platform: 'node', format: 'esm',
 });
 const moov = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);

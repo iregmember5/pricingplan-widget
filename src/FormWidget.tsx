@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import FormRenderer from './FormRenderer';
 import { API_BASE_URL } from './apiConfig';
+import HubFormRenderer from './HubFormRenderer';
+import { normalizePublicForm, publicRequest, type PublicFormConfig } from './formHubClient';
 
 interface FormWidgetProps {
   widgetId: string;
+  widgetHost?: string;
+  initialConfig?: any;
 }
 
 // Map API response (snake_case) to FormRenderer expected shape
@@ -34,32 +38,23 @@ function normalizeConfig(data: any) {
   };
 }
 
-const API_BASE_URLS = [API_BASE_URL];
-
-const FormWidget: React.FC<FormWidgetProps> = ({ widgetId }) => {
+const FormWidget: React.FC<FormWidgetProps> = ({ widgetId, widgetHost = window.location.origin, initialConfig }) => {
   const [config, setConfig] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError(null); setConfig(null);
     const tryFetch = async () => {
-      let lastError: Error | null = null;
-      for (const base of API_BASE_URLS) {
-        try {
-          const res = await fetch(`${base}/widgets/form-widgets/public/${widgetId}/`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          setConfig(normalizeConfig(data));
-          return;
-        } catch (err: any) {
-          console.warn(`[FormWidget] ${base} failed:`, err.message);
-          lastError = err;
-        }
-      }
-      setError(lastError?.message || 'Failed to load form');
+      try {
+        const data = initialConfig ?? (await publicRequest(`${API_BASE_URL}/widgets/form-widgets/public/${encodeURIComponent(widgetId)}/`, { signal: controller.signal })).body;
+        if (!controller.signal.aborted) setConfig(normalizePublicForm(data));
+      } catch (err: any) { if (!controller.signal.aborted) setError(err.message || 'This form could not be loaded. Please contact the website owner.'); }
     };
-    tryFetch().finally(() => setLoading(false));
-  }, [widgetId]);
+    tryFetch().finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [widgetId, initialConfig]);
 
   if (loading) return (
     <div style={{ padding: '40px', textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>
@@ -83,7 +78,14 @@ const FormWidget: React.FC<FormWidgetProps> = ({ widgetId }) => {
 
   if (!config) return null;
 
-  return <FormRenderer config={config} />;
+  if (config.hub_schema_version === 1 || config.widget_type === 'FEEDBACK_REPORT') {
+    // An iframe's Origin is the renderer host. Do not claim that parent-site
+    // validation is solved by a caller-supplied hostname or query parameter.
+    if (window.parent !== window) return <p role="alert" style={{ padding: 20, fontFamily: 'system-ui, sans-serif' }}>This form is unavailable here. Please contact the website owner.</p>;
+    return <HubFormRenderer config={config as PublicFormConfig} widgetHost={widgetHost} />;
+  }
+
+  return <FormRenderer config={normalizeConfig(config)} />;
 };
 
 export default FormWidget;
