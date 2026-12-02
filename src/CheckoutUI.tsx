@@ -1,5 +1,6 @@
+import { customerCheckoutMessage } from './checkoutMessages';
 import React, { useRef, useState } from 'react';
-import { AlertCircle, Check, ChevronDown, CreditCard, LockKeyhole, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, ChevronDown, Copy, CreditCard, LockKeyhole, RefreshCw, ShieldCheck, X } from 'lucide-react';
 
 export function formatCheckoutAmount(amount: string, currency: string) {
   const value = Number(amount);
@@ -20,6 +21,59 @@ export function CheckoutHeader() {
       </div>
       <div className="payora-checkout__secure-label"><ShieldCheck size={15} /> Secure connection</div>
     </header>
+  );
+}
+
+export function BillingEmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="payora-checkout__field payora-checkout__billing-email">
+      <label htmlFor="payora-checkout-email">Billing email <span>(optional)</span></label>
+      <input className="payora-checkout__input" id="payora-checkout-email" type="email" autoComplete="email" value={value} onChange={(event) => onChange(event.target.value)} placeholder="you@example.com" />
+      <p className="payora-checkout__field-note">Used as a billing detail where supported.</p>
+    </div>
+  );
+}
+
+export function SupportId({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="payora-checkout__support-id">
+      <span>Support ID</span>
+      <code>{value}</code>
+      <button type="button" onClick={copy} aria-label={copied ? 'Support ID copied' : 'Copy support ID'}>
+        {copied ? <CheckCircle2 size={14} /> : <Copy size={14} />}{copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
+}
+
+export function CardPreview({ brand, last4 }: { brand: string; last4: string }) {
+  const brandLabels: Record<string, string> = {
+    visa: 'VISA', mastercard: 'Mastercard', amex: 'American Express', discover: 'Discover',
+    dinersclub: 'Diners Club', jcb: 'JCB', unionpay: 'UnionPay', maestro: 'Maestro',
+  };
+  const label = brandLabels[brand.toLowerCase()] || 'Card';
+  return (
+    <div className="payora-card-preview" aria-label="Secure card preview">
+      <div className="payora-card-preview__top"><span>{label}</span><span>SECURE PAYMENT</span></div>
+      <div className="payora-card-preview__number" aria-label={last4 ? `Card ending in ${last4}` : 'Card number not entered'}>
+        <span>••••</span><span>••••</span><span>••••</span><strong>{last4 || '••••'}</strong>
+      </div>
+      <div className="payora-card-preview__bottom">
+        <div><small>Secure payment</small><strong>Card details protected</strong></div>
+        <div><small>Expiry</small><strong>•• / ••</strong></div>
+      </div>
+    </div>
   );
 }
 
@@ -53,6 +107,7 @@ export function CheckoutUnavailableModal({
   onClose,
   onRetry,
   loading = false,
+  retryLabel,
 }: {
   message: string;
   supportEmail?: string;
@@ -61,6 +116,7 @@ export function CheckoutUnavailableModal({
   onClose: () => void;
   onRetry: () => void;
   loading?: boolean;
+  retryLabel?: string;
 }) {
   const [failedRetries, setFailedRetries] = useState(0);
   const wasLoading = useRef(false);
@@ -68,10 +124,14 @@ export function CheckoutUnavailableModal({
   const retryRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const errorCode = message.match(/\b(5\d\d|4\d\d)\b/)?.[1] || '503';
+  const errorCode = message.match(/\bHTTP ([45]\d\d)\b/i)?.[1];
+  const detail = customerCheckoutMessage(message.replace(/\s*\(HTTP [45]\d\d\)\s*$/, ''));
+  const inactiveCardSetup = !paymentMayHaveBeenSubmitted && /card collection is no longer active|collection.*(?:expired|inactive|revoked)/i.test(message);
+  const title = paymentMayHaveBeenSubmitted ? 'Check your original payment'
+    : inactiveCardSetup ? 'Secure card setup needs refreshing' : 'We couldn’t start checkout';
   const safePlanName = planName?.trim() || 'Selected plan';
-  const mailSubject = `Checkout support: ${safePlanName} (Error ${errorCode})`;
-  const mailBody = `Please help me with checkout for ${safePlanName}. Error code: ${errorCode}. I have not included any card details.`;
+  const mailSubject = `Checkout support: ${safePlanName} ${errorCode ? `(HTTP ${errorCode})` : ''}`;
+  const mailBody = `Please help me with checkout for ${safePlanName}. ${errorCode ? `HTTP status: ${errorCode}. ` : ''}I have not included any card details.`;
   const supportHref = supportEmail
     ? `mailto:${supportEmail}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`
     : `mailto:?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
@@ -122,21 +182,24 @@ export function CheckoutUnavailableModal({
       <section ref={dialogRef} className="payora-checkout-modal" role="alertdialog" aria-modal="true" aria-labelledby="checkout-unavailable-title" aria-describedby="checkout-unavailable-message">
         <button className="payora-checkout-modal__close" type="button" onClick={onClose} aria-label="Close message"><X size={19} /></button>
         <div className="payora-checkout-modal__icon"><AlertCircle size={24} /></div>
-        <h2 id="checkout-unavailable-title">We couldn’t start checkout</h2>
+        <h2 id="checkout-unavailable-title">{title}</h2>
         <p id="checkout-unavailable-message">
-          {paymentMayHaveBeenSubmitted
+          {detail && <>{detail}<br /></>}
+          {inactiveCardSetup
+            ? <><strong>No payment was submitted.</strong><br />This secure card session is no longer active. Refresh its status before entering another card.</>
+            : paymentMayHaveBeenSubmitted
             ? 'We couldn’t confirm your payment. Check its status before trying again.'
             : failedRetries >= 2
-              ? <><strong>You haven’t been charged.</strong><br />Please contact support to continue.</>
-              : <><strong>You haven’t been charged.</strong><br />Please try again, or contact support if this keeps happening.</>}
+              ? 'Contact support if you still can’t continue.'
+              : 'Use the action below to continue or check the original checkout.'}
         </p>
         <div className="payora-checkout-modal__actions">
           <a className="payora-checkout-modal__secondary" href={supportHref}>Contact support</a>
           <button ref={retryRef} type="button" className="payora-checkout-modal__retry" onClick={onRetry} disabled={loading}>
-            {loading ? <><span className="payora-checkout__spinner" /> Retrying…</> : <><RefreshCw size={15} /> Try again</>}
+            {loading ? <><span className="payora-checkout__spinner" /> Checking…</> : <><RefreshCw size={15} /> {retryLabel || (paymentMayHaveBeenSubmitted || inactiveCardSetup ? 'Check payment status' : 'Try again')}</>}
           </button>
         </div>
-        <div className="payora-checkout-modal__code">Error code: {errorCode}</div>
+        {errorCode && <div className="payora-checkout-modal__code">HTTP status: {errorCode}</div>}
       </section>
     </div>
   );
@@ -159,28 +222,33 @@ type OrderSummaryProps = {
   taxAmount?: string;
   discountAmount?: string;
   onApplyPromo?: (code: string) => void;
+  processorLabel?: string | null;
+  paymentSummaryLabel?: string;
 };
 
 export function OrderSummary({
   planName, amount, planAmount, unitAmount, currency = 'USD', quantity = 1, features = [], billingText, savingsText, supportEmail,
   onChangePlan, priceError, onRetryPrice, taxAmount, discountAmount, onApplyPromo,
+  processorLabel = 'Stripe', paymentSummaryLabel,
 }: OrderSummaryProps) {
   const [promoOpen, setPromoOpen] = useState(false);
   const [promoCode, setPromoCode] = useState('');
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const shownAmount = amount || planAmount;
   const hasPrice = Boolean(shownAmount && currency);
   const priceConfirmed = Boolean(amount);
-  const fallbackFeatures = features.length ? features.slice(0, 3) : [
-    'Secure card payment',
-    'Payment status tracking',
-    'Access after payment confirmation',
-  ];
+  const displayedFeatures = features.slice(0, 3);
   const planLine = unitAmount
     ? formatCheckoutAmount((Number(unitAmount) * quantity).toFixed(2), currency)
     : planAmount ? formatCheckoutAmount(planAmount, currency) : amount && quantity === 1 ? formatCheckoutAmount(amount, currency) : null;
 
   return (
     <aside className="payora-checkout__summary">
+      <button type="button" className="payora-checkout__summary-mobile-toggle" aria-expanded={mobileSummaryOpen} onClick={() => setMobileSummaryOpen((open) => !open)}>
+        <span>Order summary</span>
+        <span>{hasPrice ? formatCheckoutAmount(shownAmount!, currency) : 'Review total'} <ChevronDown size={16} className={mobileSummaryOpen ? 'is-open' : ''} /></span>
+      </button>
+      <div className={`payora-checkout__summary-content${mobileSummaryOpen ? ' is-open' : ''}`}>
       <div className="payora-checkout__summary-label">Order summary</div>
       <div className="payora-checkout__summary-plan">
         <div className="payora-checkout__summary-plan-heading">
@@ -191,26 +259,28 @@ export function OrderSummary({
           </div>
           {onChangePlan && <button type="button" className="payora-checkout__change-plan" onClick={onChangePlan}>Change plan</button>}
         </div>
-        <ul className="payora-checkout__plan-features">
-          {fallbackFeatures.map((feature, index) => <li key={`${feature}-${index}`}>{feature}</li>)}
-        </ul>
+        {displayedFeatures.length > 0 && <ul className="payora-checkout__plan-features">
+          {displayedFeatures.map((feature, index) => <li key={`${feature}-${index}`}>{feature}</li>)}
+        </ul>}
       </div>
       <div className="payora-checkout__summary-total" aria-live="polite">
-        <div className="payora-checkout__summary-total-label">Total due</div>
+        <div className="payora-checkout__summary-total-label">{paymentSummaryLabel || 'Total due'}</div>
         {hasPrice
           ? <div className="payora-checkout__summary-total-value">{formatCheckoutAmount(shownAmount!, currency)}</div>
           : priceError
             ? <div className="payora-checkout__price-error" role="alert">{priceError}{onRetryPrice && <button type="button" onClick={onRetryPrice}>Retry price</button>}</div>
             : <div className="payora-checkout__price-skeleton" role="status" aria-label="Loading total" />}
-        <p className="payora-checkout__summary-note">{priceConfirmed ? 'Final amount confirmed by the payment service.' : hasPrice ? 'Published plan price; final total confirmed before payment.' : 'Confirming the published offer price…'}</p>
+        {!paymentSummaryLabel && <p className="payora-checkout__summary-note">{priceConfirmed ? 'Final amount confirmed by the payment service.' : hasPrice ? 'Published plan price; final total confirmed before payment.' : 'Confirming the published offer price…'}</p>}
       </div>
       <div className="payora-checkout__line-items" aria-label="Price breakdown">
-        <div><span>Plan price{quantity > 1 ? ` × ${quantity}` : ''}</span><strong>{planLine || (hasPrice ? formatCheckoutAmount(shownAmount!, currency) : 'Calculated at next step')}</strong></div>
-        <div><span>Tax</span><strong>{taxAmount ? formatCheckoutAmount(taxAmount, currency) : priceConfirmed ? 'Included in total' : 'Calculated at next step'}</strong></div>
-        <div><span>Discount</span><strong>{discountAmount ? `−${formatCheckoutAmount(discountAmount, currency)}` : priceConfirmed ? '$0.00' : 'Calculated at next step'}</strong></div>
-        <div className="payora-checkout__line-total"><span>Total</span><strong>{hasPrice ? formatCheckoutAmount(shownAmount!, currency) : 'Calculated at next step'}</strong></div>
+        <div><span>Plan price{quantity > 1 ? ` × ${quantity}` : ''}</span><strong>{planLine || (hasPrice ? formatCheckoutAmount(shownAmount!, currency) : 'Confirming price…')}</strong></div>
+        <div><span>Tax</span><strong>{taxAmount ? formatCheckoutAmount(taxAmount, currency) : 'Included'}</strong></div>
+        <div><span>Discount</span><strong>{discountAmount ? `−${formatCheckoutAmount(discountAmount, currency)}` : formatCheckoutAmount('0.00', currency)}</strong></div>
+        <div className="payora-checkout__line-total"><span>Total</span><strong>{hasPrice ? formatCheckoutAmount(shownAmount!, currency) : '—'}</strong></div>
       </div>
-      <div className="payora-checkout__refund-support">
+      {paymentSummaryLabel ? <div className="payora-checkout__refund-support">
+        {supportEmail ? <a href={`mailto:${supportEmail}`}>Contact support</a> : 'Contact the merchant for support'}
+      </div> : <><div className="payora-checkout__refund-support">
         <div>30-day refund requests</div>
         <div>{supportEmail ? <a href={`mailto:${supportEmail}`}>{supportEmail}</a> : 'Contact the merchant for support'}</div>
       </div>
@@ -224,9 +294,9 @@ export function OrderSummary({
           <button type="submit" disabled={!onApplyPromo || !promoCode.trim()}>Apply</button>
           {!onApplyPromo && <span>Promo codes are not available for this offer.</span>}
         </form>}
+      </div></>}
+      {processorLabel && <div className="payora-checkout__summary-powered"><CreditCard size={16} /> Powered by {processorLabel}</div>}
       </div>
-      <div className="payora-checkout__summary-powered"><CreditCard size={16} /> Powered by Stripe</div>
-      <div className="payora-checkout__summary-trust"><ShieldCheck size={15} /> Card details are securely processed by Stripe.</div>
     </aside>
   );
 }
