@@ -21,6 +21,7 @@ export default function HubFormRenderer({ config, widgetHost }: { config: Public
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [submitHovered, setSubmitHovered] = useState(false);
   const sending = useRef(false);
   const [receipt, setReceipt] = useState<any>(null);
   const [page, setPage] = useState(0);
@@ -61,6 +62,21 @@ export default function HubFormRenderer({ config, widgetHost }: { config: Public
   const primary = config.theme?.primary_color || '#2948cc';
   const inputStyle: React.CSSProperties = { display: 'block', width: '100%', boxSizing: 'border-box', border: '1px solid #cbd5e1', borderRadius: 8, padding: '10px 12px', font: 'inherit', color: '#0f172a', background: '#fff', marginTop: 6 };
   const buttonStyle: React.CSSProperties = { border: 0, borderRadius: 9, padding: '12px 20px', background: primary, color: '#fff', font: 'inherit', cursor: 'pointer' };
+  const submitButton = (issue ? config.submitButton : undefined) ?? {};
+  const colors = submitButton.colors ?? {};
+  const variantBackground: Record<string, string> = { outline: 'transparent', ghost: 'transparent', destructive: '#f87171', secondary: '#e5e7eb' };
+  const background = variantBackground[submitButton.variant] ?? colors.background ?? primary;
+  const text = colors.text ?? (['outline', 'ghost'].includes(submitButton.variant) ? primary : '#fff');
+  const border = submitHovered ? colors.hover?.border ?? colors.border : colors.border;
+  const submitStyle: React.CSSProperties = {
+    ...buttonStyle,
+    background: submitHovered ? colors.hover?.background ?? background : background,
+    color: submitHovered ? colors.hover?.text ?? text : text,
+    border: colors.border || colors.hover?.border || submitButton.variant === 'outline' ? '1px solid ' + (border ?? primary) : 0,
+    height: submitButton.size ? ({ sm: 36, default: 40, lg: 44 } as Record<string, number>)[submitButton.size] : undefined,
+    padding: submitButton.spacing ? String(submitButton.spacing.vertical ?? 12) + (submitButton.spacing.unit || 'px') + ' ' + String(submitButton.spacing.horizontal ?? 20) + (submitButton.spacing.unit || 'px') : buttonStyle.padding,
+    width: submitButton.full_width ? '100%' : undefined,
+  };
   const optionParts = (option: any) => ({ value: typeof option === 'object' ? option.value : option, label: typeof option === 'object' ? option.label : String(option) });
   const renderField = (field: any) => {
     const type = normalizeFieldType(field.type), value = answers[field.id];
@@ -97,7 +113,7 @@ export default function HubFormRenderer({ config, widgetHost }: { config: Public
       {issue && config.capabilities.manual_attachments && !fields.some((field) => field.id === 'images') && renderField({ id: 'images', type: 'file', label: 'Images' })}
       </fieldset>
       {error && <p role="alert" style={{ fontSize: 14, color: '#b91c1c' }}>{error}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>{pages.length > 0 && page > 0 && !receipt && <button type="button" disabled={busy} onClick={() => setPage(page - 1)} style={{ ...buttonStyle, background: '#e2e8f0', color: '#17324d' }}>Back</button>}<button type="submit" disabled={busy || Boolean(receipt)} style={{ ...buttonStyle, opacity: busy || receipt ? .6 : 1 }}>{receipt ? 'Report sent' : busy ? 'Submitting…' : pages.length && page < pages.length - 1 ? 'Continue' : config.submitButton?.text || (issue ? 'Send report' : 'Submit')}</button></div>
+      <div style={{ display: 'flex', justifyContent: submitButton.alignment === 'left' ? 'flex-start' : submitButton.alignment === 'middle' ? 'center' : 'flex-end', flexDirection: submitButton.full_width ? 'column' : undefined, gap: 12 }}>{pages.length > 0 && page > 0 && !receipt && <button type="button" disabled={busy} onClick={() => setPage(page - 1)} style={{ ...buttonStyle, background: '#e2e8f0', color: '#17324d' }}>Back</button>}<button type="submit" disabled={busy || Boolean(receipt)} onMouseEnter={() => setSubmitHovered(true)} onMouseLeave={() => setSubmitHovered(false)} style={{ ...submitStyle, opacity: busy || receipt ? .6 : 1 }}>{receipt ? 'Report sent' : busy ? 'Submitting…' : pages.length && page < pages.length - 1 ? 'Continue' : config.submitButton?.text || (issue ? 'Send report' : 'Submit')}</button></div>
     </form>}
   </section>{issue && confirmation}</div>;
   if (inline) return form;
