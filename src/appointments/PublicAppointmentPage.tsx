@@ -98,6 +98,7 @@ export default function PublicAppointmentPage({
         if (err.status === 400)
           setFields(err.body?.errors || err.body?.data || err.body || {});
         if (err.status === 409) {
+          setError(`${err.message} Your contact details have been kept.`);
           setSlot(null);
           setVersion((n) => n + 1);
           attempt.current = null;
