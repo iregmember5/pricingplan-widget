@@ -103,6 +103,7 @@ export function SlotPicker({
       });
     return () => controller.abort();
   }, [load, start, end, zone, version, retry]);
+  const displayZone = result?.display_timezone || zone;
   const moveWeek = (days: number) => {
     const target = addDays(start, days);
     const next = target < localDate() ? localDate() : target;
@@ -166,7 +167,7 @@ export function SlotPicker({
           />
         </label>
       </div>
-      <p className="text-sm text-gray-600">Times shown in {zone}.</p>
+      <p className="text-sm text-gray-600">Times shown in {displayZone}.</p>
       {loading && <Notice>Loading availability…</Notice>}
       {error && (
         <>
@@ -207,7 +208,7 @@ export function SlotPicker({
                 onClick={() => onSelect(slot)}
               >
                 {new Date(slot.starts_at).toLocaleTimeString(undefined, {
-                  timeZone: zone,
+                  timeZone: displayZone,
                   hour: "numeric",
                   minute: "2-digit",
                 })}
@@ -250,7 +251,8 @@ export function BookingSummary({ booking }: { booking: RecordData }) {
         <a
           className="block text-cyan-700 underline"
           href={booking.manage_url}
-          rel="noreferrer"
+          target="_blank"
+          rel="noopener noreferrer"
         >
           Manage your booking
         </a>
@@ -264,11 +266,8 @@ export function BookingSummary({ booking }: { booking: RecordData }) {
           Download calendar file
         </button>
       )}
-      {booking.status === "confirmed" && (
-        <p className="text-sm">
-          Your appointment is confirmed. If you don’t see it on a connected
-          calendar yet, use the confirmation details above.
-        </p>
+      {booking.status === "confirmed" && booking.manage_url && (
+        <p className="text-sm">Your confirmation email includes the same private link. It may take a few minutes to arrive.</p>
       )}
     </section>
   );

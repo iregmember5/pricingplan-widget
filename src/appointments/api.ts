@@ -10,6 +10,7 @@ export interface Slot {
 export interface Availability {
   dates: { date: string; slots: Slot[] }[];
   next_available_date: string | null;
+  display_timezone?: string;
 }
 export class AppointmentError extends Error {
   constructor(public status: number, public body: any) {
@@ -24,8 +25,7 @@ export class AppointmentError extends Error {
 }
 export function errorText(error: unknown): string {
   if (error instanceof AppointmentError) {
-    if (error.status === 409)
-      return "That time is no longer available. Choose another time; your contact details have been kept.";
+    if (error.status === 409) return error.message;
     if (error.status === 503)
       return "Calendar availability is temporarily unavailable. Please try again later.";
     if (error.status === 429)
