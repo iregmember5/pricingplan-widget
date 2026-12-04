@@ -55,6 +55,7 @@ export function publicDesign(value: unknown, accent: unknown) {
   } as CSSProperties;
   return {
     versioned, layout, dark, style,
+    category: text(design.category),
     animation: animations.includes(theme.animation) ? theme.animation as string : "",
     steps: Object.fromEntries(stepKeys.map(key => [key, {
       title: text(design.stepCopy?.[key]?.title)?.trim() || defaults[key].title,
