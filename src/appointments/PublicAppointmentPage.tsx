@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarCheck, Clock3, Globe2 } from "lucide-react";
+import { CalendarDays, CalendarCheck, Clock3, Globe2, Mail, MapPin, Phone } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppointmentError,
@@ -17,6 +17,8 @@ import {
   slotLabel,
 } from "./BookingUI";
 import { designColor, publicDesign } from "./design";
+
+const contactIcons = { phone: Phone, email: Mail, address: MapPin, hours: Clock3 };
 
 export default function PublicAppointmentPage({
   widgetId,
@@ -127,6 +129,20 @@ export default function PublicAppointmentPage({
   const embedded = ["1", "true"].includes(
     new URLSearchParams(window.location.search).get("embed") || ""
   );
+  const photoHeader = design.versioned && design.layout === "photo-header";
+  const businessName = design.business.name || widget?.name;
+  const tagline = design.business.tagline || widget?.description;
+  const bookingSteps = (
+    <nav className="ap-flow-nav" aria-label="Booking steps">
+      {steps.map((label, index) => (
+        <button key={label} type="button" aria-current={step === index ? "step" : undefined}
+          disabled={busy || (index > 0 && !service)}
+          onClick={() => { if (step !== index) setStep(index); }}>
+          <span>Step {index + 1}</span>{label}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <main className={`ap-public ${embedded ? "ap-embedded" : ""}`}
       data-layout={design.versioned ? design.layout : undefined}
@@ -143,23 +159,42 @@ export default function PublicAppointmentPage({
         ))}
       {widget && (
         <div className="ap-booking-frame">
+          {photoHeader && (
+            <header className="ap-photo-header">
+              {design.category && <span className="ap-photo-category">{design.category}</span>}
+              <h1>{tagline || businessName}</h1>
+              {tagline && <p>{businessName}</p>}
+              {!booking && bookingSteps}
+            </header>
+          )}
           <aside className="ap-booking-info">
-            <span
-              className="ap-brand-mark"
-              style={{
-                backgroundColor: /^#[0-9a-f]{3,8}$/i.test(
-                  widget.accent_color || ""
-                )
-                  ? widget.accent_color
-                  : undefined,
-              }}
-            >
-              {typeof design.business.logo === "string" && design.business.logo ? design.business.logo : <CalendarDays size={23} />}
-            </span>
-            <h1>{widget.name}</h1>
-            {typeof design.business.name === "string" && design.business.name !== widget.name && <p className="ap-business-name">{design.business.name}</p>}
-            {(design.business.tagline || widget.description) && <p>{design.business.tagline || widget.description}</p>}
-            {design.business.contact.map(([key, value]) => value ? <p key={key}>{value}</p> : null)}
+            <div className="ap-business-heading">
+              <span
+                className="ap-brand-mark"
+                style={{
+                  backgroundColor: /^#[0-9a-f]{3,8}$/i.test(
+                    widget.accent_color || ""
+                  )
+                    ? widget.accent_color
+                    : undefined,
+                }}
+              >
+                {typeof design.business.logo === "string" && design.business.logo ? design.business.logo : <CalendarDays size={23} />}
+              </span>
+              <div>
+                {photoHeader ? <h2>{businessName}</h2> : <h1>{widget.name}</h1>}
+                {!photoHeader && businessName !== widget.name && <p className="ap-business-name">{businessName}</p>}
+                {tagline && <p>{tagline}</p>}
+              </div>
+            </div>
+            {design.business.contact.some(([, value]) => value) && (
+              <ul className="ap-business-contact">
+                {design.business.contact.map(([key, value]) => {
+                  const Icon = contactIcons[key as keyof typeof contactIcons];
+                  return value && <li key={key}><Icon size={15} aria-hidden="true" /><span>{value}</span></li>;
+                })}
+              </ul>
+            )}
             <ul className="ap-booking-meta">
               <li>
                 <Globe2 size={17} /> <span>Schedule timezone · {widget.timezone}</span>
@@ -216,15 +251,7 @@ export default function PublicAppointmentPage({
                 )}
                 {design.versioned ? (
                   <>
-                    <nav className="ap-flow-nav" aria-label="Booking steps">
-                      {steps.map((label, index) => (
-                        <button key={label} type="button" aria-current={step === index ? "step" : undefined}
-                          disabled={busy || (index > 0 && !service) || (index === 3 && !slot)}
-                          onClick={() => { if (step !== index) setStep(index); }}>
-                          <span>Step {index + 1}</span>{label}
-                        </button>
-                      ))}
-                    </nav>
+                    {!photoHeader && bookingSteps}
                     <section className="ap-service-step" hidden={step !== 0}>
                       <h2>{design.steps.service.title}</h2>
                       {design.steps.service.description && <p>{design.steps.service.description}</p>}
@@ -269,6 +296,7 @@ export default function PublicAppointmentPage({
                     dateIntro={design.steps.date}
                     timeIntro={design.steps.time}
                     onContinue={() => setStep(2)}
+                    onChooseDate={() => setStep(1)}
                     zone={zone}
                     onZone={(value) => {
                       setSlot(null);
@@ -280,6 +308,11 @@ export default function PublicAppointmentPage({
                 <form onSubmit={submit} className="ap-contact" hidden={design.versioned && step !== 3}>
                   <h2>{design.versioned ? design.steps.details.title : "Your details"}</h2>
                   {design.versioned && design.steps.details.description && <p>{design.steps.details.description}</p>}
+                  {design.versioned && !slot && (
+                    <p className="ap-details-time-reminder">
+                      <button type="button" onClick={() => setStep(1)}>Choose a date and time</button> before booking.
+                    </p>
+                  )}
                   <fieldset disabled={busy} className="ap-contact-fields">
                     {(
                       [
@@ -288,47 +321,40 @@ export default function PublicAppointmentPage({
                         "customer_phone",
                         "notes",
                       ] as const
-                    ).filter(key => key !== "notes" || design.allowNotes).map((key) => (
-                      <label className="block" key={key}>
-                        {
-                          {
-                            customer_name: "Name",
-                            customer_email: "Email",
-                            customer_phone: design.requirePhone ? "Phone" : "Phone (optional)",
-                            notes: design.requireNotes ? "Notes" : "Notes (optional)",
-                          }[key]
-                        }
-                        <input
-                          className={inputClass}
-                          type={
-                            key === "customer_email"
-                              ? "email"
-                              : key === "customer_phone"
-                              ? "tel"
-                              : "text"
-                          }
-                          required={
-                            key === "customer_name" || key === "customer_email" ||
-                            (key === "customer_phone" && design.requirePhone) || (key === "notes" && design.requireNotes)
-                          }
-                          name={key}
-                          value={details[key]}
-                          onChange={(e) =>
-                            setDetails((current) => ({
-                              ...current,
-                              [key]: e.target.value,
-                            }))
-                          }
-                          aria-invalid={Boolean(fields[key])}
-                          aria-describedby={fields[key] ? `appointment-error-${key}` : undefined}
-                        />
-                        {fields[key] && (
-                          <span id={`appointment-error-${key}`} role="alert" className="text-red-700">
-                            {String(fields[key])}
-                          </span>
-                        )}
-                      </label>
-                    ))}
+                    ).filter(key => key !== "notes" || design.allowNotes).map(key => {
+                      const required = key === "customer_name" || key === "customer_email" ||
+                        (key === "customer_phone" && design.requirePhone) || (key === "notes" && design.requireNotes);
+                      const label = {
+                        customer_name: photoHeader ? "Full Name" : "Name",
+                        customer_email: photoHeader ? "Email Address" : "Email",
+                        customer_phone: photoHeader ? "Phone Number" : "Phone",
+                        notes: "Notes",
+                      }[key];
+                      const fieldProps = {
+                        className: inputClass,
+                        name: key,
+                        required,
+                        value: details[key],
+                        onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+                          setDetails(current => ({ ...current, [key]: event.target.value })),
+                        "aria-invalid": Boolean(fields[key]),
+                        "aria-describedby": fields[key] ? "appointment-error-" + key : undefined,
+                      };
+                      return (
+                        <label className="block" key={key}>
+                          {label}{!required && (!photoHeader || key !== "notes") && " (optional)"}
+                          {photoHeader && required && <span className="ap-required-mark" aria-hidden="true"> *</span>}
+                          {photoHeader && key === "notes"
+                            ? <textarea {...fieldProps} rows={4} />
+                            : <input {...fieldProps} type={key === "customer_email" ? "email" : key === "customer_phone" ? "tel" : "text"} />}
+                          {fields[key] && (
+                            <span id={"appointment-error-" + key} role="alert" className="text-red-700">
+                              {String(fields[key])}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
                     <button
                       className={`${buttonClass} ap-submit`}
                       disabled={!slot || !service || busy}
