@@ -8,6 +8,55 @@ const addDays = (value: string, days: number) => {
   return localDate(date);
 };
 
+function dateInMonth(month: string, day: number, offset = 0) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(year, monthNumber - 1 + offset, day, 12);
+}
+
+function BookingCalendar({
+  month, today, selectedDate, dates, onMonth, onDate,
+}: {
+  month: string;
+  today: string;
+  selectedDate: string;
+  dates: Availability["dates"];
+  onMonth: (month: string) => void;
+  onDate: (date: string) => void;
+}) {
+  const first = dateInMonth(month, 1);
+  const days = dateInMonth(month, 0, 1).getDate();
+  const available = new Set(dates.filter(day => day.slots.some(slot => slot.status === "available")).map(day => day.date));
+  const weekdays = Array.from({ length: 7 }, (_, day) => new Date(2024, 8, day + 1, 12).toLocaleDateString(undefined, { weekday: "short" }));
+
+  return (
+    <div className="ap-date-calendar">
+      <div className="ap-calendar-header">
+        <strong aria-live="polite">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong>
+        <div className="ap-week-nav" aria-label="Browse months">
+          <button type="button" aria-label="Previous month" disabled={month <= today.slice(0, 7)}
+            onClick={() => onMonth(localDate(dateInMonth(month, 1, -1)).slice(0, 7))}><ChevronLeft size={18} /></button>
+          <button type="button" aria-label="Next month"
+            onClick={() => onMonth(localDate(dateInMonth(month, 1, 1)).slice(0, 7))}><ChevronRight size={18} /></button>
+        </div>
+      </div>
+      <div className="ap-calendar-grid">
+        {weekdays.map((label, index) => <span className="ap-calendar-weekday" key={index}>{label}</span>)}
+        {Array.from({ length: first.getDay() }, (_, index) => <span key={"blank-" + index} aria-hidden="true" />)}
+        {Array.from({ length: days }, (_, index) => {
+          const date = dateInMonth(month, index + 1);
+          const key = localDate(date);
+          return (
+            <button type="button" key={key} data-date={key} disabled={key < today || !available.has(key)}
+              aria-pressed={key === selectedDate}
+              aria-label={date.toLocaleDateString(undefined, { dateStyle: "full" })}
+              onClick={() => onDate(key)}>{index + 1}</button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white p-2 text-gray-900";
 export const buttonClass =
@@ -42,7 +91,7 @@ export function downloadCalendar(text: string) {
 }
 export function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p role="status" className="my-3 rounded-lg bg-cyan-50 p-3 text-gray-900">
+    <p role="status" className="ap-notice my-3 rounded-lg bg-cyan-50 p-3 text-gray-900">
       {children}
     </p>
   );
@@ -59,6 +108,7 @@ export function SlotPicker({
   dateIntro,
   timeIntro,
   onContinue,
+  onChooseDate,
 }: {
   load: (params: RecordData, signal: AbortSignal) => Promise<Availability>;
   value: Slot | null;
@@ -71,33 +121,40 @@ export function SlotPicker({
   dateIntro?: { title: string; description: string };
   timeIntro?: { title: string; description: string };
   onContinue?: () => void;
+  onChooseDate?: () => void;
 }) {
-  const [start, setStart] = useState(localDate());
+  const calendarMode = screen !== undefined;
+  const today = localDate();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState("");
+  const [start, setStart] = useState(today);
   const [end, setEnd] = useState(rangeEnd(localDate()));
   const [result, setResult] = useState<Availability | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
+  const rangeStart = calendarMode ? (month === today.slice(0, 7) ? today : month + "-01") : start;
+  const rangeFinish = calendarMode ? localDate(dateInMonth(month, 0, 1)) : end;
   useEffect(() => {
     const controller = new AbortController();
     setResult(null);
     setLoading(false);
     setError("");
     onSelect(null);
-    const days = (Date.parse(end) - Date.parse(start)) / 86400000;
+    const days = (Date.parse(rangeFinish) - Date.parse(rangeStart)) / 86400000;
     try {
       new Intl.DateTimeFormat(undefined, { timeZone: zone });
     } catch {
       setError("Enter a valid timezone, such as America/New_York.");
       return;
     }
-    if (!start || !end || days < 0 || days > 30) {
+    if (!rangeStart || !rangeFinish || days < 0 || days > 30) {
       setError("Choose a range of 1–31 dates.");
       return;
     }
     setLoading(true);
     load(
-      { start_date: start, end_date: end, display_timezone: zone },
+      { start_date: rangeStart, end_date: rangeFinish, display_timezone: zone },
       controller.signal
     )
       .then((data) => {
@@ -110,8 +167,17 @@ export function SlotPicker({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [load, start, end, zone, version, retry]);
+  }, [load, rangeStart, rangeFinish, zone, version, retry]);
   const displayZone = result?.display_timezone || zone;
+  const dates = result?.dates ?? [];
+  const firstAvailableDate = calendarMode ? dates.find(day => day.slots.some(slot => slot.status === "available"))?.date : undefined;
+  const displayedDate = selectedDate || firstAvailableDate;
+  const visibleDates = calendarMode ? dates.filter(day => day.date === displayedDate) : result?.dates;
+  const chooseDate = (date: string) => {
+    if (date !== displayedDate) onSelect(null);
+    setSelectedDate(date);
+    onContinue?.();
+  };
   const moveWeek = (days: number) => {
     const target = addDays(start, days);
     const next = target < localDate() ? localDate() : target;
@@ -126,7 +192,7 @@ export function SlotPicker({
     >
       <div className="ap-availability-head">
         <h2>{screen === "date" ? dateIntro?.title : screen === "time" ? timeIntro?.title : "Choose a time"}</h2>
-        <div className="ap-week-nav" aria-label="Browse weeks" hidden={screen === "time"}>
+        <div className="ap-week-nav" aria-label="Browse weeks" hidden={calendarMode}>
           <button
             type="button"
             aria-label="Previous week"
@@ -147,7 +213,18 @@ export function SlotPicker({
       </div>
       {screen === "date" && dateIntro?.description && <p>{dateIntro.description}</p>}
       {screen === "time" && timeIntro?.description && <p>{timeIntro.description}</p>}
-      <div className="grid gap-3 sm:grid-cols-3" hidden={screen === "time"}>
+      {screen === "date" && (
+        <BookingCalendar month={month} today={today} selectedDate={displayedDate || ""}
+          dates={loading || error ? [] : result?.dates ?? []}
+          onMonth={next => {
+            onSelect(null);
+            setSelectedDate("");
+            setResult(null);
+            setMonth(next);
+          }}
+          onDate={chooseDate} />
+      )}
+      <div className="grid gap-3 sm:grid-cols-3" hidden={calendarMode}>
         <label>
           From
           <input
@@ -179,7 +256,12 @@ export function SlotPicker({
         </label>
       </div>
       <p className="ap-slot-zone text-sm text-gray-600">Times shown in {displayZone}.</p>
-      {screen === "date" && <button type="button" className={buttonClass} disabled={loading || !!error || !result} onClick={onContinue}>Continue to times</button>}
+      {screen === "date" && result && !result.dates.some(day => day.slots.some(slot => slot.status === "available")) && (
+        <Notice>No available dates this month. Try another month.</Notice>
+      )}
+      {screen === "time" && result && (
+        <button className="ap-change-date" type="button" onClick={onChooseDate}>Change date</button>
+      )}
       {loading && <Notice>Loading availability…</Notice>}
       {error && (
         <>
@@ -193,13 +275,13 @@ export function SlotPicker({
           </button>
         </>
       )}
-      {screen !== "date" && result &&
-        !result.dates.some((day) =>
+      {screen !== "date" && result && visibleDates &&
+        !visibleDates.some((day) =>
           day.slots.some((slot) => slot.status === "available")
         ) && (
-          <Notice>No available times in this range. Try other dates.</Notice>
+          <Notice>{calendarMode ? "No available times. Choose another date." : "No available times in this range. Try other dates."}</Notice>
         )}
-      {screen !== "date" && result?.dates.map((day) => (
+      {screen !== "date" && visibleDates?.map((day) => (
         <div key={day.date} className="ap-slot-group">
           <h3>
             {new Date(`${day.date}T12:00:00Z`).toLocaleDateString(undefined, {
@@ -209,7 +291,7 @@ export function SlotPicker({
               timeZone: "UTC",
             })}
           </h3>
-          <div className="flex flex-wrap gap-2 py-2">
+          <div className={calendarMode ? "ap-day-times" : "flex flex-wrap gap-2 py-2"}>
             {day.slots.map((slot) => (
               <button
                 type="button"
