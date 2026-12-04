@@ -55,6 +55,10 @@ export function SlotPicker({
   onZone,
   version = 0,
   showReasons = false,
+  screen,
+  dateIntro,
+  timeIntro,
+  onContinue,
 }: {
   load: (params: RecordData, signal: AbortSignal) => Promise<Availability>;
   value: Slot | null;
@@ -63,6 +67,10 @@ export function SlotPicker({
   onZone: (zone: string) => void;
   version?: number;
   showReasons?: boolean;
+  screen?: "date" | "time" | "hidden";
+  dateIntro?: { title: string; description: string };
+  timeIntro?: { title: string; description: string };
+  onContinue?: () => void;
 }) {
   const [start, setStart] = useState(localDate());
   const [end, setEnd] = useState(rangeEnd(localDate()));
@@ -114,10 +122,11 @@ export function SlotPicker({
     <section
       aria-label="Appointment availability"
       className="ap-availability space-y-3"
+      hidden={screen === "hidden"}
     >
       <div className="ap-availability-head">
-        <h2>Choose a time</h2>
-        <div className="ap-week-nav" aria-label="Browse weeks">
+        <h2>{screen === "date" ? dateIntro?.title : screen === "time" ? timeIntro?.title : "Choose a time"}</h2>
+        <div className="ap-week-nav" aria-label="Browse weeks" hidden={screen === "time"}>
           <button
             type="button"
             aria-label="Previous week"
@@ -136,7 +145,9 @@ export function SlotPicker({
           </button>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      {screen === "date" && dateIntro?.description && <p>{dateIntro.description}</p>}
+      {screen === "time" && timeIntro?.description && <p>{timeIntro.description}</p>}
+      <div className="grid gap-3 sm:grid-cols-3" hidden={screen === "time"}>
         <label>
           From
           <input
@@ -167,7 +178,8 @@ export function SlotPicker({
           />
         </label>
       </div>
-      <p className="text-sm text-gray-600">Times shown in {displayZone}.</p>
+      <p className="ap-slot-zone text-sm text-gray-600">Times shown in {displayZone}.</p>
+      {screen === "date" && <button type="button" className={buttonClass} disabled={loading || !!error || !result} onClick={onContinue}>Continue to times</button>}
       {loading && <Notice>Loading availability…</Notice>}
       {error && (
         <>
@@ -181,13 +193,13 @@ export function SlotPicker({
           </button>
         </>
       )}
-      {result &&
+      {screen !== "date" && result &&
         !result.dates.some((day) =>
           day.slots.some((slot) => slot.status === "available")
         ) && (
           <Notice>No available times in this range. Try other dates.</Notice>
         )}
-      {result?.dates.map((day) => (
+      {screen !== "date" && result?.dates.map((day) => (
         <div key={day.date} className="ap-slot-group">
           <h3>
             {new Date(`${day.date}T12:00:00Z`).toLocaleDateString(undefined, {
