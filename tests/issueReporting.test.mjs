@@ -30,12 +30,42 @@ test('issue JSON includes only published answers and no visitor-supplied ownersh
 
 test('issue attachments are real multipart files and custom answers are JSON', () => {
   const file = new File([new Uint8Array([137, 80, 78, 71])], 'screen.png', { type: 'image/png' });
-  const value = api.issuePayload(issue, { title: 'Hidden button', Browser_Type: 'Firefox', images: [file] }, 'https://example.test/checkout');
+  const value = api.issuePayload({
+    ...issue,
+    fields: [...issue.fields, { id: 'category' }, { id: 'priority' }],
+  }, { title: 'Hidden button', Browser_Type: 'Firefox', category: 'Bug', priority: ' High ', images: [file] }, 'https://example.test/checkout');
   assert.ok(value instanceof FormData);
   assert.equal(value.getAll('images').length, 1);
   assert.ok(value.get('images') instanceof File);
   assert.equal(value.get('images').name, 'screen.png');
+  assert.equal(value.get('category'), 'bug');
+  assert.equal(value.get('priority'), 'high');
   assert.deepEqual(JSON.parse(value.get('custom_answers')), { Browser_Type: 'Firefox' });
+});
+
+test('issue dropdowns keep display labels and use supported API values', () => {
+  const fields = [
+    { id: 'category', type: 'select', options: ['Bug', { value: 'FEATURE', label: 'Feature request' }, 'Bug', 'Unknown'] },
+    { id: 'priority', type: 'select', options: [{ value: 'High', label: 'High' }, 'Medium', 'Low'] },
+    { id: 'custom_category', type: 'select', options: ['Custom Value'] },
+  ];
+  const config = { id: 'test-form', fields };
+  const result = api.normalizePublicForm({ ...config, submission_mode: 'issue_report' });
+  assert.deepEqual(result.fields[0].options, [{ value: 'bug', label: 'Bug' }, { value: 'feature', label: 'Feature request' }]);
+  assert.deepEqual(result.fields[1].options, [{ value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]);
+  assert.deepEqual(result.fields[2].options, ['Custom Value']);
+  assert.deepEqual(api.normalizePublicForm({ ...config, submission_mode: 'form_response' }).fields, fields);
+});
+
+test('issue JSON uses API values and leaves optional blank choices out', () => {
+  const config = { ...issue, fields: [{ id: 'category' }, { id: 'priority' }] };
+  const payload = api.issuePayload(config, { category: 'Bug', priority: ' ' }, 'https://example.test/');
+  assert.equal(payload.category, 'bug');
+  assert.equal(Object.hasOwn(payload, 'priority'), false);
+  assert.throws(
+    () => api.issuePayload(config, { category: 'Unknown' }, 'https://example.test/'),
+    error => error.fields.category === 'Select a valid option.',
+  );
 });
 
 test('submit URL remains on the canonical API and belongs to the published widget', () => {

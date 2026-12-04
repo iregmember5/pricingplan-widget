@@ -15,6 +15,32 @@ export class PublicFormError extends Error {
   fields: Record<string, string>;
   constructor(message: string, fields: Record<string, string> = {}) { super(message); this.fields = fields; }
 }
+const issueChoices = new Map<string, ReadonlySet<string>>([
+  ['category', new Set(['bug', 'feature', 'question', 'performance', 'security', 'other'])],
+  ['priority', new Set(['low', 'medium', 'high'])],
+]);
+
+function normalizeIssueChoice(value: unknown, allowed: ReadonlySet<string>): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  return allowed.has(normalized) ? normalized : undefined;
+}
+
+function normalizeIssueChoiceField(field: any) {
+  const allowed = issueChoices.get(field?.id);
+  if (!allowed || !Array.isArray(field.options)) return field;
+
+  const options = new Map<string, { value: string; label: string }>();
+  for (const option of field.options) {
+    const configured = typeof option === 'string' ? { value: option, label: option } : option;
+    const value = normalizeIssueChoice(configured?.value, allowed);
+    if (value && !options.has(value)) {
+      options.set(value, { ...configured, value, label: configured.label ?? configured.value });
+    }
+  }
+  return { ...field, options: [...options.values()] };
+}
+
 export function unwrapPublic(body: any) {
   if (body?.success === false || body?.status === 'error') throw new PublicFormError('We could not complete your request. Please try again.');
   return body?.data ?? body;
@@ -26,13 +52,15 @@ function parsed(value: any, fallback: any) {
 export function normalizePublicForm(body: any): PublicFormConfig {
   const raw = unwrapPublic(body);
   const config = { ...(raw.widget_data ?? raw.widgetData ?? {}), ...raw };
-  const fields = parsed(config.widget_fields ?? config.widgetFields ?? config.fields, []);
+  const rawFields = parsed(config.widget_fields ?? config.widgetFields ?? config.fields, []);
+  const fields = Array.isArray(rawFields) ? rawFields : [];
+  const submissionMode = config.submission_mode ?? config.submissionMode ?? '';
   return {
     ...config, id: String(config.id), name: config.name || '',
     widget_type: config.widget_type ?? config.widgetType ?? 'FORM',
-    submission_mode: config.submission_mode ?? config.submissionMode ?? '',
+    submission_mode: submissionMode,
     hub_schema_version: config.hub_schema_version ?? config.hubSchemaVersion,
-    fields: Array.isArray(fields) ? fields : [],
+    fields: submissionMode === 'issue_report' ? fields.map(normalizeIssueChoiceField) : fields,
     capabilities: config.capabilities ?? {},
     submit_url: config.submit_url ?? config.submitUrl,
     success_message: config.success_msg ?? config.success_message ?? 'Thank you for your submission.',
@@ -50,7 +78,15 @@ export function issuePayload(config: PublicFormConfig, answers: Record<string, a
     const value = answers[field.id];
     if (field.id === 'images' && config.capabilities.manual_attachments) { images = Array.isArray(value) ? value : []; continue; }
     if (value === undefined) continue;
-    if (canonicalIssueFields.has(field.id)) data[field.id] = value;
+    const allowed = issueChoices.get(field.id);
+    if (allowed) {
+      if (value == null || (typeof value === 'string' && !value.trim())) continue;
+      const normalized = normalizeIssueChoice(value, allowed);
+      if (!normalized) {
+        throw new PublicFormError('Please check your answers and try again.', { [field.id]: 'Select a valid option.' });
+      }
+      data[field.id] = normalized;
+    } else if (canonicalIssueFields.has(field.id)) data[field.id] = value;
     else custom_answers[field.id] = value;
   }
   if (config.capabilities.page_context) data.page_url = pageUrl;
