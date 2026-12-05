@@ -15,34 +15,17 @@ export class PublicFormError extends Error {
   fields: Record<string, string>;
   constructor(message: string, fields: Record<string, string> = {}) { super(message); this.fields = fields; }
 }
-const issueChoices = new Map<string, ReadonlySet<string>>([
-  ['category', new Set(['bug', 'feature', 'question', 'performance', 'security', 'other'])],
-  ['priority', new Set(['low', 'medium', 'high'])],
-]);
-
-function normalizeIssueChoice(value: unknown, allowed: ReadonlySet<string>): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const normalized = value.trim().toLowerCase();
-  return allowed.has(normalized) ? normalized : undefined;
-}
-
 function normalizeIssueChoiceField(field: any) {
-  const allowed = issueChoices.get(field?.id);
-  if (!allowed && normalizeFieldType(field?.type || '') !== 'select') return field;
+  if (normalizeFieldType(field?.type || '') !== 'select') return field;
   const configured = parsed(field.options, []);
-  const options = new Map<string, { value: string; label: string }>();
-  for (const option of Array.isArray(configured) ? configured : []) {
+  const options = (Array.isArray(configured) ? configured : []).flatMap((option: any) => {
     const label = (typeof option === 'string' ? option : option?.label ?? option?.value)?.toString().trim();
     const rawValue = typeof option === 'object' && option?.value != null ? option.value : label;
-    const value = allowed ? normalizeIssueChoice(rawValue, allowed) : rawValue;
-    if (label && (typeof value === 'string' || typeof value === 'number') && value !== '' && !options.has(String(value))) {
-      options.set(String(value), { value: String(value), label });
-    }
-  }
-  if (allowed && !options.size) {
-    return { ...field, options: Array.from(allowed, value => ({ value, label: value[0].toUpperCase() + value.slice(1) })) };
-  }
-  return { ...field, options: [...options.values()] };
+    if (!label || (typeof rawValue !== 'string' && typeof rawValue !== 'number') || rawValue === '') return [];
+    const value = field.id === 'priority' ? String(rawValue).trim().toLowerCase() : String(rawValue);
+    return [{ value, label }];
+  });
+  return { ...field, options };
 }
 
 export function unwrapPublic(body: any) {
@@ -53,6 +36,16 @@ function parsed(value: any, fallback: any) {
   if (typeof value !== 'string') return value ?? fallback;
   try { return JSON.parse(value); } catch { return fallback; }
 }
+function normalizeIssueFields(fields: any[], savedFieldsById: Map<string, any>) {
+  const builtInEmail = fields.find(field => field.id === 'email');
+  const emailFields = builtInEmail ? [] : fields.filter(field => field.type === 'email');
+  const reporterEmail = builtInEmail ?? (emailFields.length === 1 ? emailFields[0] : undefined);
+  return fields.map(field => {
+    if (field === reporterEmail) return { ...field, id: 'email', required: true };
+    const options = field.options ?? savedFieldsById.get(field.id)?.options;
+    return normalizeIssueChoiceField(options == null ? field : { ...field, options });
+  });
+}
 export function normalizePublicForm(body: any): PublicFormConfig {
   const raw = unwrapPublic(body);
   const settings = parsed(raw.widget_data ?? raw.widgetData, {});
@@ -62,10 +55,7 @@ export function normalizePublicForm(body: any): PublicFormConfig {
   const submissionMode = config.submission_mode ?? config.submissionMode ?? '';
   const savedFields = parsed(settings.widget_fields ?? settings.widgetFields ?? settings.fields, []);
   const savedFieldsById = new Map<string, any>((Array.isArray(savedFields) ? savedFields : []).map(field => [field.id, field]));
-  const issueFields = submissionMode === 'issue_report' ? fields.map(field => {
-    const options = field.options ?? savedFieldsById.get(field.id)?.options;
-    return normalizeIssueChoiceField(options == null ? field : { ...field, options });
-  }) : fields;
+  const issueFields = submissionMode === 'issue_report' ? normalizeIssueFields(fields, savedFieldsById) : fields;
   return {
     ...config, id: String(config.id), name: config.name || '',
     widget_type: config.widget_type ?? config.widgetType ?? 'FORM',
@@ -89,14 +79,12 @@ export function issuePayload(config: PublicFormConfig, answers: Record<string, a
     const value = answers[field.id];
     if (field.id === 'images' && config.capabilities.manual_attachments) { images = Array.isArray(value) ? value : []; continue; }
     if (value === undefined) continue;
-    const allowed = issueChoices.get(field.id);
-    if (allowed) {
-      if (value == null || (typeof value === 'string' && !value.trim())) continue;
-      const normalized = normalizeIssueChoice(value, allowed);
-      if (!normalized) {
+    if ((field.id === 'category' || field.id === 'priority') && normalizeFieldType(field.type) === 'select') {
+      if (value == null || value === '') continue;
+      if (!field.options?.some((option: { value: string }) => option.value === value)) {
         throw new PublicFormError('Please check your answers and try again.', { [field.id]: 'Select a valid option.' });
       }
-      data[field.id] = normalized;
+      data[field.id] = value;
     } else if (canonicalIssueFields.has(field.id)) data[field.id] = value;
     else custom_answers[field.id] = value;
   }
