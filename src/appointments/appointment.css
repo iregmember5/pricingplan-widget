@@ -358,7 +358,7 @@
   justify-content: flex-end;
   align-items: flex-start;
   gap: 12px;
-  min-height: 285px;
+  min-height: 310px;
   padding: clamp(16px, 3vw, 28px);
   border: 1px solid #ffffff30;
   border-radius: var(--ap-design-radius, 16px);
@@ -375,7 +375,7 @@
   font-weight: 700;
   text-transform: uppercase;
 }
-.appointment-widget .ap-photo-header h1 { color: #fff; font-size: clamp(26px, 4vw, 36px); font-weight: 800; line-height: 1.2; }
+.appointment-widget .ap-photo-header h1 { color: #fff; font-size: clamp(26px, 4vw, 34px); font-weight: 800; line-height: 1.2; }
 .appointment-widget .ap-photo-header p { color: #f1f5f9; }
 .appointment-widget .ap-public[data-layout="photo-header"] .ap-photo-header .ap-flow-nav {
   width: 100%;
@@ -387,20 +387,45 @@
   color: #f1f5f9;
   border: 1px solid #64748b;
   border-radius: 999px;
-  padding: 9px 14px;
+  padding: 10px 14px;
+  min-height: 54px;
   font-weight: 650;
 }
 .appointment-widget .ap-public[data-layout="photo-header"] .ap-photo-header .ap-flow-nav button span { color: inherit; }
-.appointment-widget .ap-public[data-layout="photo-header"] .ap-photo-header .ap-flow-nav button[aria-current="step"] {
+.appointment-widget .ap-public[data-layout="photo-header"] .ap-photo-header .ap-flow-nav button:is([aria-current="step"], [data-complete="true"]) {
   background: #e0e7ff;
   color: #1e1b4b;
 }
-.appointment-widget .ap-public[data-layout="photo-header"] :is(.ap-booking-info, .ap-booking-main) {
+.appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-info {
+  display: grid;
+  gap: 18px;
+  padding: 0;
+  background: transparent;
+  color: var(--ap-ink);
+}
+.appointment-widget .ap-public[data-layout="photo-header"] :is(.ap-business-card, .ap-booking-overview, .ap-booking-main) {
   border: 1px solid var(--ap-border);
   border-radius: var(--ap-design-radius, 16px);
   padding: clamp(16px, 2vw, 26px);
 }
-.appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-info { background: var(--ap-photo-sidebar); color: var(--ap-ink); }
+.appointment-widget .ap-public[data-layout="photo-header"] :is(.ap-business-card, .ap-booking-overview) { background: var(--ap-photo-sidebar); }
+.appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-overview .ap-booking-meta {
+  border-top: 0;
+  margin-top: 10px;
+  padding-top: 0;
+}
+.appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-overview .ap-photo-category {
+  display: inline-block;
+  margin-bottom: 8px;
+  background: var(--ap-accent-soft);
+  color: var(--ap-ink);
+}
+.appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-main h2 {
+  font-size: clamp(21px, 3vw, 26px);
+  font-weight: 800;
+  letter-spacing: normal;
+}
+.appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-main :is(.ap-service-step, .ap-contact) > p { margin-top: 10px; }
 .appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-info :is(p, .ap-booking-meta) { color: var(--ap-muted); }
 .appointment-widget .ap-public[data-layout="photo-header"] .ap-business-heading { display: flex; align-items: flex-start; gap: 12px; }
 .appointment-widget .ap-public[data-layout="photo-header"] .ap-brand-mark {
@@ -427,6 +452,7 @@
 
 @media (max-width: 690px) {
   .appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-frame { grid-template-columns: minmax(0, 1fr); }
+  .appointment-widget .ap-photo-header { min-height: 260px; }
   .appointment-widget .ap-public[data-layout="photo-header"] .ap-photo-header .ap-flow-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .appointment-widget .ap-public[data-layout] .ap-flow-nav,
