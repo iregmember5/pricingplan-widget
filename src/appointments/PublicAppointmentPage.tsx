@@ -136,12 +136,34 @@ export default function PublicAppointmentPage({
     <nav className="ap-flow-nav" aria-label="Booking steps">
       {steps.map((label, index) => (
         <button key={label} type="button" aria-current={step === index ? "step" : undefined}
+          data-complete={((index === 0 && step > 0 && !!service) || (index === 1 && step === 2) || (index < 3 && !!slot)) || undefined}
           disabled={busy || (index > 0 && !service)}
           onClick={() => { if (step !== index) setStep(index); }}>
           <span>Step {index + 1}</span>{label}
         </button>
       ))}
     </nav>
+  );
+  const bookingMeta = widget && (
+      <ul className="ap-booking-meta">
+        <li>
+          <Globe2 size={17} /> <span>Schedule timezone · {widget.timezone}</span>
+        </li>
+        {(widget.services || [])
+          .filter((item: RecordData) => item.id === service)
+          .map((item: RecordData) => (
+            <li key={item.id}>
+              <Clock3 size={17} />{" "}
+              <span>{design.showDuration ? `${item.duration_minutes} min · ` : ""}{item.name}</span>
+            </li>
+          ))}
+        {slot && (
+          <li>
+            <CalendarCheck size={17} />{" "}
+            <span>{slotLabel(slot.starts_at, zone)}</span>
+          </li>
+        )}
+      </ul>
   );
   return (
     <main className={`ap-public ${embedded ? "ap-embedded" : ""}`}
@@ -168,52 +190,43 @@ export default function PublicAppointmentPage({
             </header>
           )}
           <aside className="ap-booking-info">
-            <div className="ap-business-heading">
-              <span
-                className="ap-brand-mark"
-                style={{
-                  backgroundColor: /^#[0-9a-f]{3,8}$/i.test(
-                    widget.accent_color || ""
-                  )
-                    ? widget.accent_color
-                    : undefined,
-                }}
-              >
-                {typeof design.business.logo === "string" && design.business.logo ? design.business.logo : <CalendarDays size={23} />}
-              </span>
-              <div>
-                {photoHeader ? <h2>{businessName}</h2> : <h1>{widget.name}</h1>}
-                {!photoHeader && businessName !== widget.name && <p className="ap-business-name">{businessName}</p>}
-                {tagline && <p>{tagline}</p>}
+            <div className="ap-business-card">
+              <div className="ap-business-heading">
+                <span
+                  className="ap-brand-mark"
+                  style={{
+                    backgroundColor: /^#[0-9a-f]{3,8}$/i.test(
+                      widget.accent_color || ""
+                    )
+                      ? widget.accent_color
+                      : undefined,
+                  }}
+                >
+                  {typeof design.business.logo === "string" && design.business.logo ? design.business.logo : <CalendarDays size={23} />}
+                </span>
+                <div>
+                  {photoHeader ? <h2>{businessName}</h2> : <h1>{widget.name}</h1>}
+                  {!photoHeader && businessName !== widget.name && <p className="ap-business-name">{businessName}</p>}
+                  {tagline && <p>{tagline}</p>}
+                </div>
               </div>
-            </div>
-            {design.business.contact.some(([, value]) => value) && (
-              <ul className="ap-business-contact">
-                {design.business.contact.map(([key, value]) => {
-                  const Icon = contactIcons[key as keyof typeof contactIcons];
-                  return value && <li key={key}><Icon size={15} aria-hidden="true" /><span>{value}</span></li>;
-                })}
-              </ul>
-            )}
-            <ul className="ap-booking-meta">
-              <li>
-                <Globe2 size={17} /> <span>Schedule timezone · {widget.timezone}</span>
-              </li>
-              {(widget.services || [])
-                .filter((item: RecordData) => item.id === service)
-                .map((item: RecordData) => (
-                  <li key={item.id}>
-                    <Clock3 size={17} />{" "}
-                    <span>{design.showDuration ? `${item.duration_minutes} min · ` : ""}{item.name}</span>
-                  </li>
-                ))}
-              {slot && (
-                <li>
-                  <CalendarCheck size={17} />{" "}
-                  <span>{slotLabel(slot.starts_at, zone)}</span>
-                </li>
+              {design.business.contact.some(([, value]) => value) && (
+                <ul className="ap-business-contact">
+                  {design.business.contact.map(([key, value]) => {
+                    const Icon = contactIcons[key as keyof typeof contactIcons];
+                    return value && <li key={key}><Icon size={15} aria-hidden="true" /><span>{value}</span></li>;
+                  })}
+                </ul>
               )}
-            </ul>
+              {!photoHeader && bookingMeta}
+            </div>
+            {photoHeader && (
+              <section className="ap-booking-overview">
+                {design.category && <span className="ap-photo-category">{design.category}</span>}
+                <h2>{widget.name}</h2>
+                {bookingMeta}
+              </section>
+            )}
           </aside>
           <div className="ap-booking-main">
             {error && (

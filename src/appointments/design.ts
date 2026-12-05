@@ -6,9 +6,9 @@ const layouts = ["split-form", "card-services", "minimal", "luxury", "photo-head
 const animations = ["fade-up", "zoom", "slide-up"];
 const defaults = {
   service: { title: "Choose a service", description: "Select the experience you want to book." },
-  date: { title: "Select a date", description: "Choose the day that works best for you." },
+  date: { title: "Select a date", description: "Choose the day that works best for your customer." },
   time: { title: "Select a time", description: "Choose an appointment time." },
-  details: { title: "Enter booking details", description: "Complete your details to finish booking." },
+  details: { title: "Enter booking details", description: "Complete the customer details to finish the booking." },
 };
 function text(value: unknown) {
   return typeof value === "string" ? value : undefined;
