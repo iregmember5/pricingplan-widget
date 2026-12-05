@@ -28,15 +28,19 @@ function normalizeIssueChoice(value: unknown, allowed: ReadonlySet<string>): str
 
 function normalizeIssueChoiceField(field: any) {
   const allowed = issueChoices.get(field?.id);
-  if (!allowed || !Array.isArray(field.options)) return field;
-
+  if (!allowed && normalizeFieldType(field?.type || '') !== 'select') return field;
+  const configured = parsed(field.options, []);
   const options = new Map<string, { value: string; label: string }>();
-  for (const option of field.options) {
-    const configured = typeof option === 'string' ? { value: option, label: option } : option;
-    const value = normalizeIssueChoice(configured?.value, allowed);
-    if (value && !options.has(value)) {
-      options.set(value, { ...configured, value, label: configured.label ?? configured.value });
+  for (const option of Array.isArray(configured) ? configured : []) {
+    const label = (typeof option === 'string' ? option : option?.label ?? option?.value)?.toString().trim();
+    const rawValue = typeof option === 'object' && option?.value != null ? option.value : label;
+    const value = allowed ? normalizeIssueChoice(rawValue, allowed) : rawValue;
+    if (label && (typeof value === 'string' || typeof value === 'number') && value !== '' && !options.has(String(value))) {
+      options.set(String(value), { value: String(value), label });
     }
+  }
+  if (allowed && !options.size) {
+    return { ...field, options: Array.from(allowed, value => ({ value, label: value[0].toUpperCase() + value.slice(1) })) };
   }
   return { ...field, options: [...options.values()] };
 }
@@ -51,16 +55,23 @@ function parsed(value: any, fallback: any) {
 }
 export function normalizePublicForm(body: any): PublicFormConfig {
   const raw = unwrapPublic(body);
-  const config = { ...(raw.widget_data ?? raw.widgetData ?? {}), ...raw };
+  const settings = parsed(raw.widget_data ?? raw.widgetData, {});
+  const config = { ...settings, ...raw };
   const rawFields = parsed(config.widget_fields ?? config.widgetFields ?? config.fields, []);
   const fields = Array.isArray(rawFields) ? rawFields : [];
   const submissionMode = config.submission_mode ?? config.submissionMode ?? '';
+  const savedFields = parsed(settings.widget_fields ?? settings.widgetFields ?? settings.fields, []);
+  const savedFieldsById = new Map<string, any>((Array.isArray(savedFields) ? savedFields : []).map(field => [field.id, field]));
+  const issueFields = submissionMode === 'issue_report' ? fields.map(field => {
+    const options = field.options ?? savedFieldsById.get(field.id)?.options;
+    return normalizeIssueChoiceField(options == null ? field : { ...field, options });
+  }) : fields;
   return {
     ...config, id: String(config.id), name: config.name || '',
     widget_type: config.widget_type ?? config.widgetType ?? 'FORM',
     submission_mode: submissionMode,
     hub_schema_version: config.hub_schema_version ?? config.hubSchemaVersion,
-    fields: submissionMode === 'issue_report' ? fields.map(normalizeIssueChoiceField) : fields,
+    fields: issueFields,
     capabilities: config.capabilities ?? {},
     submit_url: config.submit_url ?? config.submitUrl,
     success_message: config.success_msg ?? config.success_message ?? 'Thank you for your submission.',
