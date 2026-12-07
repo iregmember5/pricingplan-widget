@@ -513,6 +513,22 @@
   gap: 8px;
   margin-bottom: 10px;
 }
+.appointment-widget .ap-date-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.appointment-widget .ap-date-jump label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.appointment-widget .ap-date-jump [type="date"] {
+  color-scheme: inherit;
+}
 .appointment-widget .ap-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
