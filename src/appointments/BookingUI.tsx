@@ -1,5 +1,5 @@
-import { CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import React, { useEffect, useId, useState } from "react";
 import { Availability, errorText, RecordData, Slot } from "./api";
 
 const addDays = (value: string, days: number) => {
@@ -14,7 +14,7 @@ function dateInMonth(month: string, day: number, offset = 0) {
 }
 
 function BookingCalendar({
-  month, today, selectedDate, dates, onMonth, onDate,
+  month, today, selectedDate, dates, onMonth, onDate, onJump,
 }: {
   month: string;
   today: string;
@@ -22,7 +22,10 @@ function BookingCalendar({
   dates: Availability["dates"];
   onMonth: (month: string) => void;
   onDate: (date: string) => void;
+  onJump: (date: string) => void;
 }) {
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const jumpId = useId();
   const first = dateInMonth(month, 1);
   const days = dateInMonth(month, 0, 1).getDate();
   const available = new Set(dates.filter(day => day.slots.some(slot => slot.status === "available")).map(day => day.date));
@@ -35,10 +38,28 @@ function BookingCalendar({
         <div className="ap-week-nav" aria-label="Browse months">
           <button type="button" aria-label="Previous month" disabled={month <= today.slice(0, 7)}
             onClick={() => onMonth(localDate(dateInMonth(month, 1, -1)).slice(0, 7))}><ChevronLeft size={18} /></button>
+          <button type="button" aria-label="Jump to a date" title="Jump to a date" aria-expanded={jumpOpen}
+            aria-controls={jumpId} onClick={() => setJumpOpen(open => !open)}><CalendarDays size={18} aria-hidden="true" /></button>
           <button type="button" aria-label="Next month"
             onClick={() => onMonth(localDate(dateInMonth(month, 1, 1)).slice(0, 7))}><ChevronRight size={18} /></button>
         </div>
       </div>
+      {jumpOpen && (
+        <form className="ap-date-jump" id={jumpId} onSubmit={event => {
+          event.preventDefault();
+          const date = new FormData(event.currentTarget).get("date");
+          if (typeof date !== "string" || !date || date < today) return;
+          setJumpOpen(false);
+          onJump(date);
+        }}>
+          <label>
+            <span>Choose a date</span>
+            <input className={inputClass} type="date" name="date" min={today} required autoFocus
+              defaultValue={selectedDate || (month === today.slice(0, 7) ? today : month + "-01")} />
+          </label>
+          <button type="submit" className={buttonClass}>View times</button>
+        </form>
+      )}
       <div className="ap-calendar-grid">
         {weekdays.map((label, index) => <span className="ap-calendar-weekday" key={index}>{label}</span>)}
         {Array.from({ length: first.getDay() }, (_, index) => <span key={"blank-" + index} aria-hidden="true" />)}
@@ -221,6 +242,14 @@ export function SlotPicker({
             setSelectedDate("");
             setResult(null);
             setMonth(next);
+          }}
+          onJump={date => {
+            const targetMonth = date.slice(0, 7);
+            if (targetMonth !== month) {
+              setResult(null);
+              setMonth(targetMonth);
+            }
+            chooseDate(date);
           }}
           onDate={chooseDate} />
       )}
