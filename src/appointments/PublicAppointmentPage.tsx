@@ -6,6 +6,7 @@ import {
   errorText,
   getAvailability,
   getPublicWidget,
+  validationFieldErrors,
   RecordData,
   Slot,
 } from "./api";
@@ -39,13 +40,15 @@ export default function PublicAppointmentPage({
     notes: "",
   });
   const [error, setError] = useState("");
-  const [fields, setFields] = useState<RecordData>({});
+  const [fields, setFields] = useState<Record<string, string>>({});
   const [booking, setBooking] = useState<RecordData | null>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const lastAvailability = useRef<RecordData | null>(null);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const submitting = useRef(false);
+  const bookingAlert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (error) bookingAlert.current?.focus(); }, [error]);
   const design = publicDesign(widget?.design, widget?.accent_color);
   const steps = ["Service", "Date", "Time", "Details"];
   useEffect(() => {
@@ -109,17 +112,17 @@ export default function PublicAppointmentPage({
           () => {}
         );
     } catch (err) {
-      setError(err instanceof AppointmentError && err.status === 400 ? "Check the highlighted booking details." : errorText(err));
-      if (err instanceof AppointmentError) {
-        if (err.status === 400)
-          setFields(err.body?.errors || err.body?.data || err.body || {});
-        if (err.status === 409) {
-          setError(`${err.message} Your contact details have been kept.`);
-          setSlot(null);
-          setStep(2);
-          setVersion((n) => n + 1);
-          attempt.current = null;
-        }
+      const message = errorText(err);
+      if (err instanceof AppointmentError && err.status === 409) {
+        setError(message + " Your contact details have been kept.");
+        setSlot(null);
+        setStep(2);
+        setVersion(n => n + 1);
+        attempt.current = null;
+      } else {
+        setError(message);
+        if (err instanceof AppointmentError && [400, 422].includes(err.status))
+          setFields(validationFieldErrors(err));
       }
     } finally {
       submitting.current = false;
@@ -230,7 +233,7 @@ export default function PublicAppointmentPage({
           </aside>
           <div className="ap-booking-main">
             {error && (
-              <p role="alert" className="ap-alert">
+              <p ref={bookingAlert} role="alert" tabIndex={-1} className="ap-alert">
                 {error}
               </p>
             )}
@@ -258,7 +261,7 @@ export default function PublicAppointmentPage({
             ) : (
               <>
                 {!service && (
-                  <p className="ap-alert" role="status">
+                  <p className="ap-alert" role="alert">
                     No services are currently available.
                   </p>
                 )}

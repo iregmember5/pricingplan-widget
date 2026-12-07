@@ -23,19 +23,47 @@ export class AppointmentError extends Error {
     );
   }
 }
+const errorMetadata = new Set(["success", "status", "status_code", "code", "message", "detail", "timestamp", "errors", "details", "data"]);
+
+function validationBody(error: AppointmentError): unknown {
+  const body = error.body;
+  return body?.errors ?? body?.details ?? body?.data?.errors ?? body?.data ?? body;
+}
+
+function validationMessages(value: unknown): string[] {
+  if (typeof value === "string") return value.trim() ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(validationMessages);
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, item]) => {
+    if (errorMetadata.has(key)) return [];
+    const label = key === "service_id" ? "Service" : key.replace(/_/g, " ").replace(/^./, char => char.toUpperCase());
+    return validationMessages(item).map(message => key === "non_field_errors" ? message : label + ": " + message);
+  });
+}
+
+export function validationFieldErrors(error: AppointmentError): Record<string, string> {
+  const body = validationBody(error);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return {};
+  return Object.fromEntries(Object.entries(body).flatMap(([key, value]) => {
+    if (errorMetadata.has(key) || key === "non_field_errors") return [];
+    const messages = validationMessages(value);
+    return messages.length ? [[key, messages.join(" ")]] : [];
+  }));
+}
+
 export function errorText(error: unknown): string {
   if (error instanceof AppointmentError) {
-    if (error.status === 409) return error.message;
     if (error.status === 503)
       return "Calendar availability is temporarily unavailable. Please try again later.";
     if (error.status === 429)
       return "Too many requests. Please wait before trying again.";
     if (error.status === 404)
       return "This appointment widget or booking is unavailable.";
-    const fields = error.body?.errors || error.body?.data || error.body;
-    return `${error.message}${
-      fields && typeof fields === "object" ? ` ${JSON.stringify(fields)}` : ""
-    }`;
+    const messages = [error.body?.message, error.body?.detail].filter((message): message is string => typeof message === "string" && !!message.trim());
+    messages.push(...validationMessages(validationBody(error)));
+    if (messages.length) return [...new Set(messages)].join(" ");
+    if (error.status === 409) return "That time is no longer available. Please choose another slot.";
+    return error.message;
   }
   return error instanceof Error
     ? error.message
