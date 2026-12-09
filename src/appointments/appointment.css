@@ -260,7 +260,7 @@
   --ap-info-ink: #fff;
   --ap-info-muted: #ede6fc;
   --ap-action: color-mix(in srgb, var(--ap-accent) 70%, #171227);
-  background: var(--ap-design-background, var(--ap-bg));
+  background: transparent;
   color: var(--ap-ink);
   font-family: var(--ap-design-font, system-ui, sans-serif);
 }
@@ -278,7 +278,7 @@
 .appointment-widget .ap-public[data-layout] [hidden] { display: none !important; }
 .appointment-widget .ap-public[data-layout] .ap-booking-frame {
   border-radius: var(--ap-design-radius, 23px);
-  background: var(--ap-surface);
+  background: var(--ap-design-background, var(--ap-surface));
 }
 .appointment-widget .ap-public[data-layout] .ap-booking-info {
   background: var(--ap-info);
@@ -340,7 +340,7 @@
 .appointment-widget .ap-public[data-layout="photo-header"] .ap-booking-frame {
   --ap-photo-panel: #ffffffdb;
   --ap-photo-sidebar: #ffffffb8;
-  background: transparent;
+  background: var(--ap-design-background, transparent);
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.35fr);
   gap: clamp(12px, 2vw, 22px);
   padding: clamp(12px, 2vw, 24px);
