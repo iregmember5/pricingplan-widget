@@ -78,11 +78,37 @@ function BookingCalendar({
   );
 }
 
+export const timeZoneOptions = (() => {
+  try {
+    const supportedValuesOf = (Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }).supportedValuesOf;
+    return ["UTC", ...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone, ...(supportedValuesOf?.("timeZone") ?? ["Asia/Karachi", "Asia/Dubai", "Europe/London", "America/New_York", "America/Los_Angeles"])])];
+  } catch {
+    return ["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone, "Asia/Karachi", "Asia/Dubai", "Europe/London", "America/New_York", "America/Los_Angeles"];
+  }
+})();
+export const timeZoneLabel = (timeZone: string) => {
+  const labels: Record<string, string> = {
+    "Asia/Karachi": "Pakistan (Karachi)",
+    "Asia/Dubai": "UAE (Dubai)",
+    "America/New_York": "USA - Eastern (New York)",
+    "America/Chicago": "USA - Central (Chicago)",
+    "America/Denver": "USA - Mountain (Denver)",
+    "America/Los_Angeles": "USA - Pacific (Los Angeles)",
+  };
+  return labels[timeZone] || timeZone.replace(/_/g, " ").replace("/", " / ");
+};
 export const inputClass =
   "w-full rounded-lg border border-gray-300 bg-white p-2 text-gray-900";
 export const buttonClass =
   "rounded-lg bg-cyan-700 px-4 py-2 text-white disabled:opacity-50";
-export function localDate(date = new Date()) {
+export function localDate(date = new Date(), timeZone?: string) {
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+      const part = (type: "year" | "month" | "day") => parts.find(value => value.type === type)?.value || "";
+      return `${part("year")}-${part("month")}-${part("day")}`;
+    } catch { /* Fall back to local date while the picker reports an invalid timezone. */ }
+  }
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
     2,
     "0"
@@ -145,17 +171,24 @@ export function SlotPicker({
   onChooseDate?: () => void;
 }) {
   const calendarMode = screen !== undefined;
-  const today = localDate();
+  const today = localDate(new Date(), zone);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selectedDate, setSelectedDate] = useState("");
   const [start, setStart] = useState(today);
-  const [end, setEnd] = useState(rangeEnd(localDate()));
+  const [end, setEnd] = useState(rangeEnd(today));
   const [result, setResult] = useState<Availability | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
   const rangeStart = calendarMode ? (month === today.slice(0, 7) ? today : month + "-01") : start;
   const rangeFinish = calendarMode ? localDate(dateInMonth(month, 0, 1)) : end;
+  useEffect(() => {
+    const currentDate = localDate(new Date(), zone);
+    setMonth(currentDate.slice(0, 7));
+    setSelectedDate("");
+    setStart(currentDate);
+    setEnd(rangeEnd(currentDate));
+  }, [zone]);
   useEffect(() => {
     const controller = new AbortController();
     setResult(null);
@@ -253,7 +286,7 @@ export function SlotPicker({
           }}
           onDate={chooseDate} />
       )}
-      <div className="grid gap-3 sm:grid-cols-3" hidden={calendarMode}>
+      <div className="grid gap-3 sm:grid-cols-2" hidden={calendarMode}>
         <label>
           From
           <input
@@ -274,16 +307,12 @@ export function SlotPicker({
             onChange={(e) => setEnd(e.target.value)}
           />
         </label>
-        <label>
-          Timezone
-          <input
-            aria-label="Display timezone"
-            className={inputClass}
-            value={zone}
-            onChange={(e) => onZone(e.target.value)}
-          />
-        </label>
       </div>
+      <label className="ap-display-timezone" hidden={screen === "hidden"}>
+        Display timezone
+        <select aria-label="Display timezone" className={inputClass} value={zone} onChange={(event) => onZone(event.target.value)}>{timeZoneOptions.map(timeZone => <option key={timeZone} value={timeZone}>{timeZone} - {timeZoneLabel(timeZone)}</option>)}</select>
+        <small>Times and dates are shown in this timezone. Working hours follow the workspace schedule.</small>
+      </label>
       <p className="ap-slot-zone text-sm text-gray-600">Times shown in {displayZone}.</p>
       {screen === "date" && result && !result.dates.some(day => day.slots.some(slot => slot.status === "available")) && (
         <Notice>No available dates this month. Try another month.</Notice>
@@ -345,7 +374,7 @@ export function SlotPicker({
     </section>
   );
 }
-export function BookingSummary({ booking }: { booking: RecordData }) {
+export function BookingSummary({ booking, zone = booking.timezone || "UTC" }: { booking: RecordData; zone?: string }) {
   return (
     <section className="ap-booking-summary space-y-3">
       <CalendarCheck size={24} aria-hidden="true" />
@@ -356,18 +385,18 @@ export function BookingSummary({ booking }: { booking: RecordData }) {
       <p>{booking.service_name || booking.service?.name}</p>
       {booking.starts_at && (
         <p>
-          {slotLabel(booking.starts_at, booking.timezone || "UTC")} (
-          {booking.timezone || "UTC"})
+          {slotLabel(booking.starts_at, zone)} (
+          {zone})
         </p>
       )}
       {booking.ends_at && (
-        <p>Ends: {slotLabel(booking.ends_at, booking.timezone || "UTC")}</p>
+        <p>Ends: {slotLabel(booking.ends_at, zone)}</p>
       )}
       {booking.location && <p>Location: {booking.location}</p>}
       {booking.change_cutoff_at && (
         <p>
           Customer changes allowed until{" "}
-          {slotLabel(booking.change_cutoff_at, booking.timezone || "UTC")}.
+          {slotLabel(booking.change_cutoff_at, zone)}.
         </p>
       )}
       {booking.manage_url && (

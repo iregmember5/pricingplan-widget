@@ -298,6 +298,11 @@
   color: var(--ap-ink);
 }
 .appointment-widget .ap-public[data-layout] :is(.ap-slot-group, .ap-booking-summary) { background: var(--ap-slot-surface); }
+.appointment-widget .ap-display-timezone { display: grid; gap: 5px; max-width: 420px; color: #475569; font-size: 13px; font-weight: 600; }
+.appointment-widget .ap-display-timezone[hidden] { display: none; }
+.appointment-widget .ap-display-timezone :is(input, select) { min-height: 40px; }
+.appointment-widget .ap-display-timezone small { color: #64748b; font-size: 12px; font-weight: 400; line-height: 1.45; }
+.appointment-widget .ap-public[data-layout] .ap-display-timezone small { color: var(--ap-muted); }
 .appointment-widget .ap-public[data-layout] .ap-slot-zone,
 .appointment-widget .ap-public[data-layout] .ap-booking-summary a { color: var(--ap-ink); }
 .appointment-widget .ap-public[data-layout] .ap-time-slot[aria-pressed="true"] {
