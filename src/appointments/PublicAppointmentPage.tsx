@@ -163,7 +163,7 @@ export default function PublicAppointmentPage({
         {slot && (
           <li>
             <CalendarCheck size={17} />{" "}
-            <span>{slotLabel(slot.starts_at, zone)}</span>
+            <span>{slotLabel(slot.starts_at, zone)} ({zone})</span>
           </li>
         )}
       </ul>
@@ -240,7 +240,7 @@ export default function PublicAppointmentPage({
             {booking ? (
               <>
                 {design.confirmationMessage && <p role="status" className="ap-confirmation-message">{design.confirmationMessage}</p>}
-                <BookingSummary booking={booking} />
+                <BookingSummary booking={booking} zone={zone} />
                 <button
                   className={`${buttonClass} my-4`}
                   onClick={() => {
