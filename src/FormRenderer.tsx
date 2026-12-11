@@ -116,6 +116,12 @@ const FormRenderer: React.FC<{ config: any }> = ({ config }) => {
       .filter(Boolean);
   };
 
+  // "horizontal" layout puts fields side by side; narrow screens fall back to one column.
+  const columns = config.layout?.type === 'horizontal' ? Number(config.layout.columns) || 2 : 1;
+  const fieldColumns = columns > 1
+    ? `repeat(auto-fill, minmax(min(100%, max(260px, calc((100% - ${(columns - 1) * 16}px) / ${columns}))), 1fr))`
+    : 'repeat(auto-fit, minmax(280px, 1fr))';
+
   const theme = config.theme || {};
   const submitButton = config.submitButton || {};
   const primaryColor = theme.primary_color || '#3b82f6';
@@ -431,7 +437,7 @@ const FormRenderer: React.FC<{ config: any }> = ({ config }) => {
 
   return (
     <div style={{
-      maxWidth: isMultiStep ? '1000px' : '600px',
+      maxWidth: isMultiStep || columns > 1 ? '1000px' : '600px',
       width: '100%',
       margin: '0 auto',
       padding: '24px',
@@ -481,7 +487,7 @@ const FormRenderer: React.FC<{ config: any }> = ({ config }) => {
       )}
 
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0 16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: fieldColumns, alignContent: 'start', gap: '0 16px' }}>
           {renderCurrentPageFields()}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '8px' }}>
